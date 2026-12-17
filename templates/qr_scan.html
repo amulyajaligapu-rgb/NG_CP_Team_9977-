@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}{{ item.title if item else 'QR Code Scan' }} – ReFind QR{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container" style="max-width:920px;">
+    {% if disabled_reason %}
+      <div class="card" style="padding:2.2rem;text-align:center;">
+        <span class="badge badge-rejected" style="margin:0 auto 0.75rem;">QR Code Unavailable</span>
+        <h1 style="margin:0 0 0.5rem;">{{ disabled_reason }}</h1>
+        <p style="color:var(--text-muted);max-width:520px;margin:0 auto 1.25rem;">
+          This ReFind QR tag is either invalid, archived, or disabled by an administrator.
+        </p>
+        <div style="display:flex;gap:0.6rem;justify-content:center;">
+          <a href="{{ url_for('index') }}" class="btn btn-primary">Go to Home</a>
+          <a href="{{ url_for('search') }}" class="btn btn-outline">Search Active Items</a>
+        </div>
+      </div>
+    {% else %}
+      <div class="section-header" style="margin-bottom:1.2rem;">
+        <div>
+          <span class="badge badge-matched">ReFind QR Tag Verified</span>
+          <h1 class="section-title" style="margin-top:0.45rem;">{{ item.title }}</h1>
+          <p class="section-sub">Safe public item overview &mdash; private owner contact details are never exposed.</p>
+        </div>
+        <span class="badge badge-{{ item.status_badge() }}">{{ item.status }}</span>
+      </div>
+
+      <div class="grid-2" style="align-items:start;">
+        <!-- Safe Public Item Card -->
+        <div class="card">
+          {% if item.image_filename %}
+            <img src="{{ url_for('static', filename='uploads/' + item.image_filename) }}" alt="{{ item.title }}"
+              style="width:100%;max-height:320px;object-fit:cover;background:var(--surface-muted);">
+          {% else %}
+            <div class="item-thumb-placeholder" style="height:220px;">No Photograph Provided</div>
+          {% endif %}
+          <div class="card-body">
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.65rem;">
+              <span class="badge badge-{{ item.report_type }}">{{ item.report_type }}</span>
+              <span class="badge badge-info">{{ item.category }}</span>
+            </div>
+            <p style="margin:0 0 0.9rem;color:var(--text-muted);">{{ item.description }}</p>
+            <div class="score-box" style="font-size:0.86rem;display:grid;gap:0.35rem;">
+              <div><strong>Reported By:</strong> Protected ReFind Member</div>
+              <div><strong>Approximate Area:</strong> {{ item.location_name }}</div>
+              <div><strong>Date:</strong> {{ item.event_date }}</div>
+              <div><strong>AI Color Tag:</strong> {{ item.ai_dominant_color or 'Analyzed' }}</div>
+              <div><strong>Privacy Status:</strong> Phone, Email &amp; Exact Location Hidden</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Finder Action, Private Message & Contact Permission -->
+        <div class="form-card">
+          {% if current_user %}
+            {% if current_user.id == item.user_id %}
+              <div class="alert alert-info" style="margin-bottom:1rem;">
+                <span>You are the reporter of this item. Scanners see only safe public details above.</span>
+              </div>
+              <a href="{{ url_for('item_detail', item_id=item.id) }}" class="btn btn-primary" style="width:100%;">Open Full Item Management</a>
+            {% else %}
+              <!-- 1. I Found This Item Button -->
+              <div class="score-box" style="margin-bottom:1.1rem;">
+                <h2 style="margin:0 0 0.4rem;font-size:1.15rem;">Did you find this tagged item?</h2>
+                <p style="margin:0 0 0.75rem;font-size:0.86rem;color:var(--text-muted);">
+                  Click below to alert the owner immediately and start a private conversation via ReFind Relay.
+                </p>
+                <form method="post" action="{{ url_for('qr_found_alert', qr_token=qr_rec.qr_token) }}">
+                  <div class="form-group" style="margin-bottom:0.6rem;">
+                    <input class="form-control" type="text" name="note"
+                      placeholder="Optional note (e.g., Found near library entrance, safe with me)">
+                  </div>
+                  <button type="submit" class="btn btn-emerald btn-lg" style="width:100%;">I Found This Item</button>
+                </form>
+              </div>
+
+              <!-- 2. Send Private Message -->
+              <div style="margin-bottom:1.2rem;padding-bottom:1.1rem;border-bottom:1px solid var(--border);">
+                <h3 style="margin:0 0 0.55rem;font-size:1.05rem;">Send Private Message to Owner</h3>
+                {% if secure_messages %}
+                  <div style="display:flex;flex-direction:column;gap:0.45rem;max-height:170px;overflow-y:auto;margin-bottom:0.7rem;padding:0.55rem;background:var(--bg);border:1px solid var(--border);border-radius:10px;">
+                    {% for msg in secure_messages %}
+                      <div style="padding:0.45rem 0.65rem;border-radius:8px;background:{{ '#eff6ff' if msg.sender_id == current_user.id else '#fff' }};border:1px solid var(--border);">
+                        <div style="font-size:0.75rem;color:var(--text-muted);display:flex;justify-content:space-between;">
+                          <strong>{{ 'You' if msg.sender_id == current_user.id else ('Item Reporter' if not authorized_contact else authorized_contact.full_name) }}</strong>
+                          <span>{{ msg.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                        </div>
+                        <div style="font-size:0.88rem;">{{ msg.body }}</div>
+                      </div>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+                <form method="post" action="{{ url_for('send_secure_message', item_id=item.id) }}">
+                  <div style="display:flex;gap:0.5rem;">
+                    <input class="form-control" type="text" name="body" required placeholder="Write a private message...">
+                    <button type="submit" class="btn btn-purple btn-sm">Send Private Message</button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- 3. Request Contact Permission (Phone Number) -->
+              <div>
+                <h3 style="margin:0 0 0.45rem;font-size:1.05rem;">Request Contact Permission</h3>
+                {% if user_contact_request %}
+                  <div class="score-box">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+                      <strong>Request Status</strong>
+                      <span class="badge {{ 'badge-approved' if user_contact_request.status == 'Accepted' else ('badge-rejected' if user_contact_request.status == 'Rejected' else 'badge-pending') }}">
+                        {{ user_contact_request.status }}
+                      </span>
+                    </div>
+                    {% if user_contact_request.status == 'Accepted' and authorized_contact %}
+                      <div style="font-size:0.88rem;display:grid;gap:0.25rem;">
+                        <div><strong>Name:</strong> {{ authorized_contact.full_name }}</div>
+                        <div><strong>Phone Number:</strong> <strong style="color:var(--emerald);">{{ authorized_contact.phone }}</strong></div>
+                        <div><strong>Email:</strong> {{ authorized_contact.email }}</div>
+                      </div>
+                    {% elif user_contact_request.status == 'Rejected' %}
+                      <p style="margin:0;font-size:0.85rem;color:var(--text-muted);">Request declined. Personal phone number remains private.</p>
+                    {% else %}
+                      <p style="margin:0;font-size:0.85rem;color:var(--text-muted);">Waiting for the owner's approval before revealing phone number.</p>
+                    {% endif %}
+                  </div>
+                {% else %}
+                  <form method="post" action="{{ url_for('request_contact_permission', item_id=item.id) }}" class="score-box">
+                    <p style="margin:0 0 0.6rem;font-size:0.85rem;color:var(--text-muted);">
+                      Need to call directly? Request phone-number permission; it stays hidden unless approved.
+                    </p>
+                    <input class="form-control" type="text" name="message" placeholder="Reason for contact request..." style="margin-bottom:0.6rem;">
+                    <button type="submit" class="btn btn-primary btn-sm" style="width:100%;">Request Contact Permission</button>
+                  </form>
+                {% endif %}
+              </div>
+            {% endif %}
+          {% else %}
+            <div class="score-box" style="text-align:center;padding:1.5rem;">
+              <h2 style="margin:0 0 0.45rem;font-size:1.2rem;">Found This Tagged Item?</h2>
+              <p style="color:var(--text-muted);font-size:0.9rem;margin:0 0 1rem;">
+                Sign in or register for free on ReFind to notify the owner, send a private message, and coordinate safe return.
+              </p>
+              <div style="display:flex;gap:0.6rem;justify-content:center;flex-wrap:wrap;">
+                <a href="{{ url_for('login', next=request.path) }}" class="btn btn-primary">Login to I Found This Item</a>
+                <a href="{{ url_for('register') }}" class="btn btn-outline">Create Account</a>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,459 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard – ReFind{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="badge badge-matched">Administrator Control Panel</span>
+        <h1 class="section-title" style="margin-top:0.45rem;">ReFind Admin Dashboard</h1>
+        <p class="section-sub">Monitor platform metrics, verify ownership claims, manage reports/users, and audit automated email alerts.</p>
+      </div>
+    </div>
+
+    <div class="stats-grid" style="margin-bottom:2rem;">
+      <div class="stat-card">
+        <div class="stat-num">{{ stats.total_users }}</div>
+        <div class="stat-label">Registered Users</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:var(--rose);">{{ stats.total_lost }}</div>
+        <div class="stat-label">Total Lost Items</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:var(--emerald);">{{ stats.total_found }}</div>
+        <div class="stat-label">Total Found Items</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">{{ stats.successful_matches }}</div>
+        <div class="stat-label">Successful Matches</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:var(--amber);">{{ stats.pending_claims }}</div>
+        <div class="stat-label">Pending Claims</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="tabs" data-tab-group="admin-panel">
+        <button type="button" class="tab-btn active" data-tab-target="adm-returns">Return &amp; Collection ({{ return_requests|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="adm-matches">Matching Info ({{ matches|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="adm-claims">Claims Verification ({{ claims|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="adm-reports">Manage Reports ({{ items|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="adm-users">Manage Users ({{ users|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="adm-qr">QR Codes &amp; Scans ({{ qr_codes|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="adm-emails">Email Notification Log ({{ email_logs|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="adm-contact">Contact Inbox ({{ contact_messages|length }})</button>
+      </div>
+
+      <!-- Return & Collection Workflow Tab -->
+      <div id="adm-returns" class="tab-panel active">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Item &amp; Parties</th>
+                <th>Return Option &amp; Location</th>
+                <th>Private Verification Details</th>
+                <th>Status</th>
+                <th>Admin Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for rr in return_requests %}
+                <tr>
+                  <td>#{{ rr.id }}</td>
+                  <td>
+                    <a href="{{ url_for('item_detail', item_id=rr.found_item_id) }}#return-workflow"><strong>{{ rr.found_item.title }}</strong></a><br>
+                    <small><strong>Owner:</strong> {{ rr.owner.full_name }} ({{ rr.owner.email }} | {{ rr.owner.phone }})</small><br>
+                    <small><strong>Finder:</strong> {{ rr.found_item.finder_full_name or rr.finder.full_name }} ({{ rr.found_item.finder_email or rr.finder.email }} | {{ rr.found_item.finder_phone or rr.finder.phone }})</small><br>
+                    <small><strong>Phone Share Permission:</strong> {{ 'Allowed for Owner' if rr.found_item.share_phone_with_owner else 'Admin Only' }}</small>
+                  </td>
+                  <td>
+                    <strong>{{ rr.option_label() }}</strong><br>
+                    <small>{{ rr.collection_location or 'Location pending' }}</small>
+                    {% if rr.collection_datetime %}<br><small>{{ rr.collection_datetime }}</small>{% endif %}
+                  </td>
+                  <td>
+                    <strong>Owner Proof:</strong> {{ rr.hidden_identifying_details }}
+                    {% if rr.found_item.hidden_detail %}
+                      <div style="margin-top:0.35rem;padding:0.35rem 0.5rem;background:var(--purple-soft);border-radius:6px;font-size:0.8rem;">
+                        <strong>Item Secret:</strong> {{ rr.found_item.hidden_detail }}
+                      </div>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="badge badge-matched">{{ rr.status }}</span><br>
+                    <small>{{ 'Verified' if rr.ownership_verified else 'Unverified' }}</small>
+                  </td>
+                  <td>
+                    {% if not rr.ownership_verified %}
+                      <form method="post" action="{{ url_for('accept_return_request', req_id=rr.id) }}" style="display:grid;gap:0.35rem;min-width:190px;">
+                        <input class="form-control" type="text" name="collection_location" value="{{ rr.collection_location or '' }}" placeholder="Office / Spot..." style="padding:0.3rem 0.5rem;font-size:0.8rem;">
+                        <input class="form-control" type="text" name="collection_datetime" value="{{ rr.collection_datetime or '' }}" placeholder="Date & Time..." style="padding:0.3rem 0.5rem;font-size:0.8rem;">
+                        <button type="submit" class="btn btn-emerald btn-sm">Verify &amp; Accept</button>
+                      </form>
+                    {% elif rr.status != 'Successfully Returned' %}
+                      <form method="post" action="{{ url_for('update_return_status', req_id=rr.id) }}">
+                        <button type="submit" name="status" value="Successfully Returned" class="btn btn-emerald btn-sm">Mark Returned</button>
+                      </form>
+                    {% else %}
+                      <span class="badge badge-approved">Completed</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% else %}
+                <tr><td colspan="6" style="text-align:center;color:var(--text-muted);">No return requests yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Matching Info Tab -->
+      <div id="adm-matches" class="tab-panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Match ID</th>
+                <th>Lost Item &amp; Owner</th>
+                <th>Found Item &amp; Finder</th>
+                <th>AI Score Breakdown</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for m in matches %}
+                <tr>
+                  <td>#{{ m.id }}</td>
+                  <td>
+                    <a href="{{ url_for('item_detail', item_id=m.lost_item.id) }}"><strong>{{ m.lost_item.title }}</strong></a><br>
+                    <small>{{ m.lost_item.owner.full_name }} ({{ m.lost_item.owner.email }} | {{ m.lost_item.owner.phone }})</small>
+                  </td>
+                  <td>
+                    <a href="{{ url_for('item_detail', item_id=m.found_item.id) }}"><strong>{{ m.found_item.title }}</strong></a><br>
+                    <small>{{ m.found_item.finder_full_name or m.found_item.owner.full_name }} ({{ m.found_item.finder_email or m.found_item.owner.email }} | {{ m.found_item.finder_phone or m.found_item.owner.phone }})</small>
+                  </td>
+                  <td>
+                    <strong>{{ m.overall_score }}% Overall</strong><br>
+                    <small>Img: {{ m.image_score }}% &bull; Cat: {{ m.category_score }}% &bull; Loc: {{ m.location_score }}% &bull; Date: {{ m.date_score }}%</small>
+                  </td>
+                  <td><span class="badge badge-matched">{{ m.status }}</span></td>
+                </tr>
+              {% else %}
+                <tr><td colspan="5" style="text-align:center;color:var(--text-muted);">No AI matches computed yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Claims Tab -->
+      <div id="adm-claims" class="tab-panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Item & Reporter</th>
+                <th>Claimant</th>
+                <th>Ownership Proof</th>
+                <th>Status</th>
+                <th>Decision</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in claims %}
+                <tr>
+                  <td>#{{ c.id }}</td>
+                  <td>
+                    <a href="{{ url_for('item_detail', item_id=c.item.id) }}"><strong>{{ c.item.title }}</strong></a><br>
+                    <small style="color:var(--text-muted);">{{ c.item.report_type|upper }} by {{ c.item.owner.full_name }}</small>
+                  </td>
+                  <td>
+                    <strong>{{ c.claimant.full_name }}</strong><br>
+                    <small style="color:var(--text-muted);">{{ c.claimant.email }}</small>
+                  </td>
+                  <td>
+                    <strong>Claimant Proof:</strong> {{ c.proof_description }}
+                    {% if c.identifying_marks %}<br><small><strong>Marks:</strong> {{ c.identifying_marks }}</small>{% endif %}
+                    {% if c.item.hidden_detail %}
+                      <div style="margin-top:0.4rem;padding:0.45rem 0.6rem;background:var(--purple-soft);border:1px solid #ddd6fe;border-radius:8px;font-size:0.82rem;">
+                        <strong style="color:var(--purple-dark);">Hidden Item Secret:</strong> {{ c.item.hidden_detail }}
+                      </div>
+                    {% endif %}
+                  </td>
+                  <td><span class="badge badge-{{ c.status }}">{{ c.status }}</span></td>
+                  <td>
+                    {% if c.status == 'pending' %}
+                      <form method="post" action="{{ url_for('admin_claim_decision', claim_id=c.id) }}" style="display:flex;flex-direction:column;gap:0.4rem;min-width:190px;">
+                        <input class="form-control" type="text" name="admin_notes" placeholder="Verification note..." style="padding:0.35rem 0.55rem;font-size:0.82rem;">
+                        <div style="display:flex;gap:0.4rem;">
+                          <button type="submit" name="decision" value="approved" class="btn btn-emerald btn-sm" style="flex:1;">Approve</button>
+                          <button type="submit" name="decision" value="rejected" class="btn btn-rose btn-sm" style="flex:1;">Reject</button>
+                        </div>
+                      </form>
+                    {% else %}
+                      <small style="color:var(--text-muted);">{{ c.admin_notes or 'Reviewed' }}</small>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% else %}
+                <tr><td colspan="6" style="text-align:center;color:var(--text-muted);">No claims recorded yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Reports Tab -->
+      <div id="adm-reports" class="tab-panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Type</th>
+                <th>Item Title</th>
+                <th>Category</th>
+                <th>Location & Date</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for it in items %}
+                <tr>
+                  <td>#{{ it.id }}</td>
+                  <td><span class="badge badge-{{ it.report_type }}">{{ it.report_type }}</span></td>
+                  <td>
+                    <a href="{{ url_for('item_detail', item_id=it.id) }}"><strong>{{ it.title }}</strong></a><br>
+                    {% if it.report_type == 'found' %}
+                      <small style="color:var(--text-muted);">Finder: {{ it.finder_full_name or it.owner.full_name }} ({{ it.finder_email or it.owner.email }} | {{ it.finder_phone or it.owner.phone }})</small>
+                    {% else %}
+                      <small style="color:var(--text-muted);">Owner: {{ it.owner.full_name }} ({{ it.owner.email }} | {{ it.owner.phone }})</small>
+                    {% endif %}
+                  </td>
+                  <td>{{ it.category }}</td>
+                  <td>{{ it.location_name }}<br><small style="color:var(--text-muted);">{{ it.event_date }}</small></td>
+                  <td><span class="badge badge-{{ it.status_badge() }}">{{ it.status }}</span></td>
+                  <td>
+                    <div style="display:flex;gap:0.4rem;">
+                      <form method="post" action="{{ url_for('update_item_status', item_id=it.id) }}">
+                        <input type="hidden" name="status" value="Successfully Returned">
+                        <button type="submit" class="btn btn-emerald btn-sm">Returned</button>
+                      </form>
+                      <form method="post" action="{{ url_for('delete_item', item_id=it.id) }}" onsubmit="return confirm('Delete item #{{ it.id }}?');">
+                        <button type="submit" class="btn btn-rose btn-sm">Delete</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Users Tab -->
+      <div id="adm-users" class="tab-panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Full Name</th>
+                <th>Email & Phone</th>
+                <th>Role</th>
+                <th>Points</th>
+                <th>Reports</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for u in users %}
+                <tr>
+                  <td>#{{ u.id }}</td>
+                  <td><strong>{{ u.full_name }}</strong></td>
+                  <td>{{ u.email }}<br><small style="color:var(--text-muted);">{{ u.phone }}</small></td>
+                  <td><span class="badge {{ 'badge-matched' if u.is_admin else 'badge-muted' }}">{{ 'Admin' if u.is_admin else 'User' }}</span></td>
+                  <td><strong style="color:var(--purple);">{{ u.reward_points }}</strong></td>
+                  <td>{{ u.items|length }}</td>
+                  <td><span class="badge {{ 'badge-approved' if u.is_active else 'badge-rejected' }}">{{ 'Active' if u.is_active else 'Suspended' }}</span></td>
+                  <td>
+                    {% if u.id != current_user.id %}
+                      <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                        <form method="post" action="{{ url_for('admin_toggle_user', user_id=u.id) }}">
+                          <button type="submit" class="btn btn-outline btn-sm">{{ 'Suspend' if u.is_active else 'Activate' }}</button>
+                        </form>
+                        <form method="post" action="{{ url_for('admin_toggle_role', user_id=u.id) }}">
+                          <button type="submit" class="btn btn-outline btn-sm">{{ 'Demote' if u.is_admin else 'Make Admin' }}</button>
+                        </form>
+                      </div>
+                    {% else %}
+                      <small style="color:var(--text-muted);">Current Admin</small>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- QR Codes & Scan Monitoring Tab -->
+      <div id="adm-qr" class="tab-panel">
+        <div class="table-wrap" style="margin-bottom:1.5rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>QR Token</th>
+                <th>Linked Item &amp; Reporter</th>
+                <th>Scans</th>
+                <th>Status &amp; Security</th>
+                <th>Admin Controls</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for qr in qr_codes %}
+                <tr>
+                  <td>
+                    <code>{{ qr.qr_token[:12] }}...</code><br>
+                    <a href="{{ url_for('qr_scan_page', qr_token=qr.qr_token) }}" style="font-size:0.8rem;">Open QR Page &rarr;</a>
+                  </td>
+                  <td>
+                    <span class="badge badge-{{ qr.item.report_type }}">{{ qr.item.report_type }}</span>
+                    <a href="{{ url_for('item_detail', item_id=qr.item.id) }}"><strong>{{ qr.item.title }}</strong></a><br>
+                    <small style="color:var(--text-muted);">By {{ qr.item.owner.full_name }}</small>
+                  </td>
+                  <td>
+                    <strong>{{ qr.scan_count }} scan(s)</strong><br>
+                    <small style="color:var(--text-muted);">{{ qr.last_scanned_at.strftime('%Y-%m-%d %H:%M') if qr.last_scanned_at else 'Never scanned' }}</small>
+                  </td>
+                  <td>
+                    <span class="badge {{ 'badge-approved' if qr.is_active else 'badge-rejected' }}">
+                      {{ 'Active' if qr.is_active else 'Disabled' }}
+                    </span>
+                    {% if qr.is_suspicious %}
+                      <span class="badge badge-pending" style="margin-left:0.25rem;">Suspicious Activity</span>
+                    {% endif %}
+                    {% if qr.disabled_reason %}
+                      <br><small style="color:var(--rose);">{{ qr.disabled_reason }}</small>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                      <form method="post" action="{{ url_for('admin_toggle_qr', qr_id=qr.id) }}">
+                        <button type="submit" class="btn {{ 'btn-rose' if qr.is_active else 'btn-emerald' }} btn-sm">
+                          {{ 'Disable QR' if qr.is_active else 'Enable QR' }}
+                        </button>
+                      </form>
+                      <form method="post" action="{{ url_for('admin_toggle_qr_suspicious', qr_id=qr.id) }}">
+                        <button type="submit" class="btn btn-outline btn-sm">
+                          {{ 'Clear Flag' if qr.is_suspicious else 'Flag Suspicious' }}
+                        </button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              {% else %}
+                <tr><td colspan="5" style="text-align:center;color:var(--text-muted);">No QR codes generated yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Recent QR Scan Activity</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Scanner</th>
+                <th>IP Address</th>
+                <th>Flagged</th>
+                <th>Scanned At</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for sl in qr_scan_logs %}
+                <tr>
+                  <td><strong>{{ sl.qr_code.item.title }}</strong></td>
+                  <td>{{ sl.scanner.full_name if sl.scanner else 'Anonymous Camera Scan' }}</td>
+                  <td><code>{{ sl.ip_address or 'N/A' }}</code></td>
+                  <td><span class="badge {{ 'badge-pending' if sl.is_flagged else 'badge-muted' }}">{{ 'Suspicious' if sl.is_flagged else 'Normal' }}</span></td>
+                  <td><small>{{ sl.scanned_at.strftime('%Y-%m-%d %H:%M') }}</small></td>
+                </tr>
+              {% else %}
+                <tr><td colspan="5" style="text-align:center;color:var(--text-muted);">No QR scans logged yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Email Logs Tab -->
+      <div id="adm-emails" class="tab-panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Recipient</th>
+                <th>Subject</th>
+                <th>Delivery Mode</th>
+                <th>Message Preview</th>
+                <th>Timestamp</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log in email_logs %}
+                <tr>
+                  <td>{{ log.recipient_email }}</td>
+                  <td><strong>{{ log.subject }}</strong></td>
+                  <td><span class="badge badge-info">{{ log.status }}</span></td>
+                  <td style="max-width:340px;"><small style="color:var(--text-muted);">{{ log.body[:160] }}...</small></td>
+                  <td><small>{{ log.created_at.strftime('%Y-%m-%d %H:%M') }}</small></td>
+                </tr>
+              {% else %}
+                <tr><td colspan="5" style="text-align:center;color:var(--text-muted);">No automated emails triggered yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Contact Messages Tab -->
+      <div id="adm-contact" class="tab-panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Sender</th>
+                <th>Subject</th>
+                <th>Message</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for cm in contact_messages %}
+                <tr>
+                  <td><strong>{{ cm.name }}</strong><br><small>{{ cm.email }}</small></td>
+                  <td>{{ cm.subject }}</td>
+                  <td>{{ cm.message }}</td>
+                  <td><small>{{ cm.created_at.strftime('%Y-%m-%d') }}</small></td>
+                </tr>
+              {% else %}
+                <tr><td colspan="4" style="text-align:center;color:var(--text-muted);">No contact inquiries yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Contact – ReFind{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="grid-2" style="align-items:start;">
+      <div class="form-card">
+        <h1 style="margin:0 0 0.35rem;font-size:1.6rem;">Contact ReFind Support</h1>
+        <p style="margin:0 0 1.4rem;color:var(--text-muted);">Need help verifying a claim or partnering with your campus/venue? Send us a message.</p>
+
+        <form method="post">
+          <div class="form-group">
+            <label class="form-label" for="name">Your Name</label>
+            <input class="form-control" type="text" id="name" name="name" required placeholder="Full Name">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="email">Email Address</label>
+            <input class="form-control" type="email" id="email" name="email" required placeholder="you@example.com">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="subject">Subject</label>
+            <input class="form-control" type="text" id="subject" name="subject" required placeholder="Claim verification / General feedback">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="message">Message</label>
+            <textarea class="form-control" id="message" name="message" rows="4" required placeholder="How can we assist you?"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Send Message</button>
+        </form>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:1.25rem;">
+        <div class="card" style="padding:1.5rem;">
+          <h2 style="margin-top:0;font-size:1.2rem;">Campus & Transit Help Desk</h2>
+          <p style="color:var(--text-muted);margin:0 0 0.65rem;">Central Lost & Found Coordination Desk, Main Student Block</p>
+          <div style="font-size:0.92rem;display:grid;gap:0.35rem;">
+            <div><strong>Email:</strong> support@refind.edu</div>
+            <div><strong>Hours:</strong> Mon – Sat, 8:30 AM – 7:00 PM</div>
+            <div><strong>Emergency Security:</strong> +91 98765 00001</div>
+          </div>
+        </div>
+
+        <div class="card" style="padding:1.5rem;">
+          <h2 style="margin-top:0;font-size:1.2rem;">Frequently Asked Questions</h2>
+          <div style="font-size:0.92rem;display:grid;gap:0.8rem;color:var(--text-muted);">
+            <div>
+              <strong style="color:var(--text);">How does AI Smart Match work without leaking my contact info?</strong><br>
+              ReFind compares photos and location pins privately on the server and alerts you inside your dashboard. Contact details are only shared after claim verification.
+            </div>
+            <div>
+              <strong style="color:var(--text);">What if I don't have a photo of my lost item?</strong><br>
+              You can still submit a report! ReFind AI falls back to category, keyword tags, OpenStreetMap proximity, and date similarity.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

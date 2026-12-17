@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block title %}Report {{ 'Lost' if report_type == 'lost' else 'Found' }} Item – ReFind{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container" style="max-width:860px;">
+    <div class="section-header">
+      <div>
+        <span class="badge badge-{{ report_type }}">{{ 'Lost Item Report' if report_type == 'lost' else 'Found Item Report' }}</span>
+        <h1 class="section-title" style="margin-top:0.5rem;">
+          Report a {{ 'Lost' if report_type == 'lost' else 'Found' }} Item
+        </h1>
+        <p class="section-sub">
+          {% if report_type == 'lost' %}
+            Upload a photo and details so ReFind AI can immediately scan found reports for matches.
+          {% else %}
+            Help reunite someone with their item. Your contact details remain protected via a safe contact method.
+          {% endif %}
+        </p>
+      </div>
+    </div>
+
+    <div class="form-card">
+      <form method="post" enctype="multipart/form-data">
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label" for="titleInput">Item Name *</label>
+            <input class="form-control" type="text" id="titleInput" name="title" required
+              placeholder="{{ 'e.g., Cobalt Blue Laptop Backpack' if report_type == 'lost' else 'e.g., Brown Leather Wallet' }}">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="categorySelect">Category *</label>
+            <select class="form-control" id="categorySelect" name="category" required>
+              {% for cat in categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="descInput">Description & Unique Identifiers *</label>
+          <textarea class="form-control" id="descInput" name="description" rows="3" required
+            placeholder="Describe brand, color, stickers, scratches, or contents (avoid exposing secret PINs or sensitive numbers)."></textarea>
+        </div>
+
+          <div class="form-group">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+              <label class="form-label" for="itemImageInput" style="margin:0;">Upload Photograph (Recommended for AI Visual Matching)</label>
+              <button type="button" id="aiSuggestBtn" class="btn btn-outline btn-sm">&#10024; Run AI Classifier Preview</button>
+            </div>
+            <input class="form-control" type="file" id="itemImageInput" name="image" accept="image/*" style="margin-top:0.4rem;">
+            <small style="color:var(--text-muted);display:block;margin-top:0.35rem;">
+              Image upload analyzes item category/tags only; select your lost or found location separately on the OpenStreetMap below.
+            </small>
+
+          <div id="imagePreviewWrap" style="display:none;margin-top:0.85rem;">
+            <img id="imagePreview" alt="Preview" style="max-height:220px;border-radius:10px;border:1px solid var(--border);">
+          </div>
+
+          <div id="aiClassifyPanel" class="alert alert-info" style="display:none;margin-top:0.85rem;flex-direction:column;align-items:flex-start;">
+            <div style="font-weight:700;">ReFind AI Smart Classification</div>
+            <div id="aiClassifyResult" style="font-size:0.9rem;"></div>
+            <div id="aiTagsContainer" style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.3rem;"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label" for="event_date">{{ 'Lost Date' if report_type == 'lost' else 'Found Date' }} *</label>
+            <input class="form-control" type="date" id="event_date" name="event_date" value="{{ today }}" max="{{ today }}" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="locationNameInput">
+              {{ 'Approximate Lost Location (Public)' if report_type == 'lost' else 'Public / Approximate Found Location *' }}
+            </label>
+            <input class="form-control" type="text" id="locationNameInput" name="location_name" required
+              placeholder="{{ 'e.g., University Library, Railway Station, Street or City Area' if report_type == 'lost' else 'e.g., Public Area / Nearby Landmark (No Home Address)' }}">
+            <input type="hidden" id="locationAddressInput" name="location_address" value="">
+          </div>
+        </div>
+
+        {% if report_type == 'found' %}
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="exact_location">Exact Found Location (Private &mdash; Hidden Publicly)</label>
+              <input class="form-control" type="text" id="exact_location" name="exact_location"
+                placeholder="e.g., College Library, Second Floor, Table 14">
+              <small style="color:var(--text-muted);">Protected in backend. Shared only with Admin or an accepted/verified Owner.</small>
+            </div>
+            <div class="form-group" style="display:flex;align-items:center;padding-top:1.4rem;">
+              <label style="display:flex;align-items:center;gap:0.55rem;cursor:pointer;font-size:0.9rem;font-weight:600;">
+                <input type="checkbox" name="hide_exact_location" value="on" {% if current_user.hide_exact_location_by_default %}checked{% endif %} style="width:17px;height:17px;">
+                Hide exact location &amp; exact GPS coordinates publicly
+              </label>
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="form-group location-picker-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.5rem;">
+            <label class="form-label" style="margin:0;">
+              Dynamic Worldwide Location Picker &mdash; Search, Click Map, or Drag Pin
+            </label>
+            <span class="badge {{ 'badge-emerald' if google_maps_api_key else 'badge-info' }}">
+              {{ 'Google Maps + OSM Ready' if google_maps_api_key else 'OpenStreetMap + Overpass' }}
+            </span>
+          </div>
+
+          <div class="location-toolbar">
+            <input class="form-control" type="text" id="locationSearchInput"
+              placeholder="Search any college, school, railway station, bus stop, hospital, mall or city worldwide...">
+            <button type="button" id="locationSearchBtn" class="btn btn-primary btn-sm">Search</button>
+            <button type="button" id="useCurrentLocBtn" class="btn btn-purple btn-sm">Use My Current Location</button>
+          </div>
+          <div id="locationSearchResults" class="location-search-results" style="display:none;"></div>
+
+          <div id="locationMapPicker" class="map-box" style="margin-top:0.65rem;"></div>
+
+          <div class="nearby-places-bar">
+            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+              <strong style="font-size:0.82rem;">Nearby Places (Overpass API):</strong>
+              <select id="nearbyRadiusSelect" class="form-control" style="width:auto;padding:0.25rem 0.55rem;font-size:0.8rem;">
+                <option value="1000">1 km radius</option>
+                <option value="1500" selected>1.5 km radius</option>
+                <option value="3000">3 km radius</option>
+                <option value="5000">5 km radius</option>
+              </select>
+              <button type="button" id="loadNearbyPlacesBtn" class="btn btn-outline btn-sm">Find Nearby Colleges &amp; Landmarks</button>
+            </div>
+            <div class="poi-legend">
+              <span class="poi-dot poi-college"></span> College/Uni
+              <span class="poi-dot poi-school"></span> School
+              <span class="poi-dot poi-railway"></span> Railway
+              <span class="poi-dot poi-bus"></span> Bus
+              <span class="poi-dot poi-hospital"></span> Hospital
+              <span class="poi-dot poi-public"></span> Public
+            </div>
+          </div>
+          <div id="nearbyPlacesList" class="nearby-places-list" style="display:none;"></div>
+
+          <div id="selectedLocationBox" class="location-selected-box">
+            <div>
+              <strong style="font-size:0.85rem;">Selected Location &amp; Full Address:</strong>
+              <span id="selectedLocationDisplay" style="font-size:0.86rem;color:var(--text-muted);">Search a place above, click the map, or use GPS to drop a marker.</span>
+            </div>
+            <span id="locationConfirmedBadge" class="badge badge-muted">No Pin Selected</span>
+          </div>
+
+          <div class="grid-2" style="margin-top:0.65rem;">
+            <input class="form-control" type="text" id="latitudeInput" name="latitude" placeholder="Latitude (from map/search)">
+            <input class="form-control" type="text" id="longitudeInput" name="longitude" placeholder="Longitude (from map/search)">
+          </div>
+
+          <div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;margin-top:0.75rem;">
+            <button type="button" id="confirmLocationBtn" class="btn btn-emerald btn-sm">Confirm Location</button>
+            <button type="button" id="clearLocationBtn" class="btn btn-outline btn-sm">Clear Location</button>
+            <input type="hidden" id="locationConfirmedInput" name="location_confirmed" value="0">
+            <span style="font-size:0.76rem;color:var(--text-muted);">
+              Browser GPS is accessed only after permission when you click "Use My Current Location".
+            </span>
+          </div>
+        </div>
+
+        {% if report_type == 'lost' %}
+          <div class="form-group">
+            <label class="form-label" for="contact_info">Private Alert Contact (Hidden from public view) *</label>
+            <input class="form-control" type="text" id="contact_info" name="contact_info"
+              value="{{ current_user.email }} | {{ current_user.phone }}" required>
+            <small style="color:var(--text-muted);">ReFind never displays your phone or email publicly. Communication stays inside secure in-app messaging.</small>
+          </div>
+        {% else %}
+          <div class="score-box" style="margin-bottom:1.1rem;">
+            <strong style="display:block;margin-bottom:0.35rem;">Finder Private Details (Protected &amp; Never Shown Publicly)</strong>
+            <p style="margin:0 0 0.75rem;font-size:0.83rem;color:var(--text-muted);">
+              Only the authorized Admin and the matched Owner (after ownership verification) can see your contact details.
+            </p>
+            <div class="grid-3">
+              <div class="form-group">
+                <label class="form-label" for="finder_full_name">Full Name *</label>
+                <input class="form-control" type="text" id="finder_full_name" name="finder_full_name"
+                  value="{{ current_user.full_name }}" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="finder_email">Email Address *</label>
+                <input class="form-control" type="email" id="finder_email" name="finder_email"
+                  value="{{ current_user.email }}" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="finder_phone">Phone Number *</label>
+                <input class="form-control" type="tel" id="finder_phone" name="finder_phone"
+                  value="{{ current_user.phone }}" required>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0.9rem;">
+              <label style="display:flex;align-items:center;gap:0.55rem;cursor:pointer;font-size:0.9rem;font-weight:600;">
+                <input type="checkbox" name="share_phone_with_owner" value="on" style="width:17px;height:17px;">
+                Allow matched &amp; verified owner (Person A) to view my phone number after verification
+              </label>
+              <small style="color:var(--text-muted);">If unchecked, your phone number remains hidden from the owner even after match confirmation (Admin can still view it).</small>
+            </div>
+
+            <strong style="display:block;margin-bottom:0.6rem;">Choose Item Return &amp; Collection Option</strong>
+            <div class="grid-2">
+              <div class="form-group">
+                <label class="form-label" for="return_option">Preferred Return Option *</label>
+                <select class="form-control" id="return_option" name="return_option" required>
+                  <option value="direct_collection">Option A – Direct Collection (Safe Public Spot)</option>
+                  <option value="college_office">Option B – College Lost and Found Office</option>
+                  <option value="delivery_courier">Option C – Delivery or Courier (Manual)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="safe_contact_method">Communication Method *</label>
+                <select class="form-control" id="safe_contact_method" name="safe_contact_method" required>
+                  <option value="In-App Relay">ReFind In-App Secure Messaging (Recommended)</option>
+                  <option value="College Lost and Found Office">College Security / Lost &amp; Found Desk</option>
+                  <option value="Email Relay">Automated Email Relay Only</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label class="form-label" for="collection_location">Collection Spot / Office Address</label>
+                <input class="form-control" type="text" id="collection_location" name="collection_location"
+                  placeholder="e.g., Main Campus Security Desk / Library Gate">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="collection_datetime">Preferred Date &amp; Time (if known)</label>
+                <input class="form-control" type="text" id="collection_datetime" name="collection_datetime"
+                  placeholder="e.g., Mon–Fri 10:00 AM – 4:00 PM or Tomorrow 3:00 PM">
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="return_instructions">Collection / Courier Instructions</label>
+              <input class="form-control" type="text" id="return_instructions" name="return_instructions"
+                placeholder="e.g., Bring Student ID card for verification at security desk (no personal phone exposed)">
+              <input type="hidden" name="contact_info" value="ReFind In-App Relay">
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="form-group">
+          <label class="form-label" for="hidden_detail">
+            Hidden Identifying Detail (Private &mdash; Visible Only to You &amp; Admin for Claim Verification)
+          </label>
+          <input class="form-control" type="text" id="hidden_detail" name="hidden_detail"
+            placeholder="e.g., Lockscreen wallpaper, engraving inside band, notebook name on page 1, last 4 digits">
+          <small style="color:var(--text-muted);">Never shown publicly. Used by ReFind Admin to verify ownership claims.</small>
+        </div>
+
+        <button type="submit" class="btn {{ 'btn-rose' if report_type == 'lost' else 'btn-emerald' }} btn-lg" style="width:100%;">
+          Submit {{ 'Lost' if report_type == 'lost' else 'Found' }} Report & Run AI Match
+        </button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

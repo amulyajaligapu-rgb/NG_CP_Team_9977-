@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}About ReFind – AI-Based Lost and Found System{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="badge badge-matched">Project Architecture & AI Engine</span>
+        <h1 class="section-title" style="margin-top:0.5rem;">About ReFind</h1>
+        <p class="section-sub">Solving campus and public-place lost-and-found friction with Computer Vision and Geo-Spatial Matching.</p>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:2rem;">
+      <div class="card" style="padding:1.6rem;">
+        <h2 style="margin-top:0;font-size:1.25rem;">Why ReFind?</h2>
+        <p style="color:var(--text-muted);">
+          Every day, personal belongings like backpacks, wallets, smartphones, ID cards, and keys are lost in universities, buses, railway stations, and shopping malls. Traditional notice boards and isolated security desks make it nearly impossible for owners and finders to connect quickly.
+        </p>
+        <p style="color:var(--text-muted);margin-bottom:0;">
+          ReFind centralizes lost and found reports and applies an explainable <strong>AI Smart Match Score</strong> so owners see the highest-probability matches immediately instead of scrolling through hundreds of unrelated posts.
+        </p>
+      </div>
+
+      <div class="card" style="padding:1.6rem;">
+        <h2 style="margin-top:0;font-size:1.25rem;">AI Smart Match Score Formula</h2>
+        <p style="color:var(--text-muted);margin-bottom:1rem;">
+          When any item is reported, ReFind compares it against opposite-type reports using four weighted signals:
+        </p>
+        <div class="score-box">
+          <div class="score-bar-row">
+            <div class="score-bar-label"><span>1. Visual Image Similarity (dHash + RGB Histogram + 4x4 Spatial Grid)</span><span>{{ (weights.image * 100)|int }}%</span></div>
+            <div class="score-track"><div class="score-fill" style="width:{{ (weights.image * 100)|int }}%;"></div></div>
+          </div>
+          <div class="score-bar-row">
+            <div class="score-bar-label"><span>2. Category & Description Token Similarity</span><span>{{ (weights.category * 100)|int }}%</span></div>
+            <div class="score-track"><div class="score-fill emerald" style="width:{{ (weights.category * 100)|int }}%;"></div></div>
+          </div>
+          <div class="score-bar-row">
+            <div class="score-bar-label"><span>3. Location Proximity (Haversine GPS + Place Name Overlap)</span><span>{{ (weights.location * 100)|int }}%</span></div>
+            <div class="score-track"><div class="score-fill amber" style="width:{{ (weights.location * 100)|int }}%;"></div></div>
+          </div>
+          <div class="score-bar-row" style="margin-bottom:0;">
+            <div class="score-bar-label"><span>4. Date Chronology & Recency</span><span>{{ (weights.date * 100)|int }}%</span></div>
+            <div class="score-track"><div class="score-fill violet" style="width:{{ (weights.date * 100)|int }}%;"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card" style="padding:1.35rem;">
+        <h3 style="margin-top:0;font-size:1.05rem;">Frontend Stack</h3>
+        <p style="color:var(--text-muted);margin:0;">HTML5, responsive CSS3 design system, vanilla JavaScript fetch APIs, and OpenStreetMap (Leaflet.js) pin pickers.</p>
+      </div>
+      <div class="card" style="padding:1.35rem;">
+        <h3 style="margin-top:0;font-size:1.05rem;">Backend & Database</h3>
+        <p style="color:var(--text-muted);margin:0;">Python Flask framework, RESTful JSON APIs, SQLAlchemy ORM with SQLite storage, and Werkzeug password hashing.</p>
+      </div>
+      <div class="card" style="padding:1.35rem;">
+        <h3 style="margin-top:0;font-size:1.05rem;">Safety & Verification</h3>
+        <p style="color:var(--text-muted);margin:0;">Finders choose safe contact methods, and owners submit identifying proof reviewed by an administrator before handover.</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Login – ReFind{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container" style="max-width:480px;">
+    <div class="form-card">
+      <h1 style="margin:0 0 0.35rem;font-size:1.65rem;">Welcome Back</h1>
+      <p style="margin:0 0 1.4rem;color:var(--text-muted);">Sign in to manage your lost/found reports, AI matches, and claims.</p>
+
+      <form method="post">
+        <div class="form-group">
+          <label class="form-label" for="email">Email Address</label>
+          <input class="form-control" type="email" id="email" name="email" required placeholder="you@student.edu">
+        </div>
+
+        <div class="form-group">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label class="form-label" for="password">Password</label>
+            <a href="{{ url_for('forgot_password') }}" style="font-size:0.84rem;">Forgot password?</a>
+          </div>
+          <input class="form-control" type="password" id="password" name="password" required placeholder="Enter your password">
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Sign In</button>
+      </form>
+
+      <div style="margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid var(--border);">
+        <div style="font-size:0.82rem;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.65rem;text-align:center;">
+          1-Click Demo Logins (For Testing & Presentation)
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">
+          <form method="post" action="{{ url_for('demo_login', role='student') }}">
+            <button type="submit" class="btn btn-outline btn-sm" style="width:100%;">Demo Student</button>
+          </form>
+          <form method="post" action="{{ url_for('demo_login', role='admin') }}">
+            <button type="submit" class="btn btn-outline btn-sm" style="width:100%;">Demo Admin</button>
+          </form>
+        </div>
+      </div>
+
+      <p style="margin:1.2rem 0 0;text-align:center;color:var(--text-muted);font-size:0.9rem;">
+        New to ReFind? <a href="{{ url_for('register') }}">Create an account</a>
+      </p>
+    </div>
+  </div>
+</section>
+{% endblock %}

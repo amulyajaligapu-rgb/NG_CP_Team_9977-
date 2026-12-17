@@ -1,0 +1,576 @@
+{% extends "base.html" %}
+{% block title %}{{ item.title }} – ReFind{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div style="margin-bottom:1rem;">
+      <a href="{{ url_for('search') }}" style="font-size:0.9rem;">&larr; Back to Search Results</a>
+    </div>
+
+    <div class="grid-2" style="align-items:start;">
+      <!-- Left: Item Overview -->
+      <div class="card">
+        {% if item.image_filename %}
+          <img src="{{ url_for('static', filename='uploads/' + item.image_filename) }}" alt="{{ item.title }}" style="width:100%;max-height:360px;object-fit:cover;background:var(--surface-muted);">
+        {% else %}
+          <div class="item-thumb-placeholder" style="height:260px;">No Photograph Provided</div>
+        {% endif %}
+        <div class="card-body">
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.65rem;">
+            <span class="badge badge-{{ item.report_type }}">{{ item.report_type }}</span>
+            <span class="badge badge-{{ item.status_badge() }}">{{ item.status }}</span>
+            <span class="badge badge-info">{{ item.category }}</span>
+          </div>
+
+          <h1 style="margin:0 0 0.6rem;font-size:1.55rem;">{{ item.title }}</h1>
+          <p style="margin:0 0 1rem;color:var(--text-muted);">{{ item.description }}</p>
+
+          <div class="score-box" style="margin-bottom:1rem;">
+            <div style="font-size:0.86rem;display:grid;gap:0.4rem;">
+              {% if item.report_type == 'found' %}
+                {% if finder_contact %}
+                  <div><strong>Finder Name (Verified Access):</strong> {{ finder_contact.full_name }}</div>
+                  <div><strong>Finder Email:</strong> {{ finder_contact.email }}</div>
+                  <div>
+                    <strong>Finder Phone:</strong>
+                    {% if finder_contact.phone %}
+                      {{ finder_contact.phone }}
+                    {% else %}
+                      <span style="color:var(--text-muted);">Hidden by finder (use email or In-App Relay)</span>
+                    {% endif %}
+                  </div>
+                {% else %}
+                  <div><strong>Reported By:</strong> <span class="badge badge-muted">Protected ReFind Finder (Private until verification)</span></div>
+                {% endif %}
+              {% else %}
+                <div><strong>Reported By:</strong> {{ 'You' if current_user and current_user.id == item.user_id else 'Verified ReFind Member' }}</div>
+              {% endif %}
+              <div><strong>{{ 'Lost' if item.report_type == 'lost' else 'Found' }} Date:</strong> {{ item.event_date }}</div>
+              <div><strong>{{ 'Location' if item.report_type == 'lost' else 'Approximate Public Location' }}:</strong> {{ item.location_name }}</div>
+              {% if item.location_address and (item.report_type == 'lost' or not item.hide_exact_location or finder_contact) %}
+                <div><strong>Full Address:</strong> {{ item.location_address }}</div>
+              {% endif %}
+              {% if item.report_type == 'found' and finder_contact and finder_contact.exact_location %}
+                <div><strong>Exact Location (Authorized Access):</strong> {{ finder_contact.exact_location }}</div>
+              {% endif %}
+              <div><strong>AI Dominant Color:</strong> {{ item.ai_dominant_color or 'Detected on analysis' }}</div>
+              <div><strong>Communication:</strong> {{ item.safe_contact_method or 'In-App Relay (Private)' }}</div>
+              {% if item.report_type == 'found' %}
+                <div><strong>Return Option:</strong> {{ item.return_option_label() }}</div>
+                {% if item.collection_location %}
+                  <div><strong>Collection / Office Location:</strong> {{ item.collection_location }}</div>
+                {% endif %}
+                {% if item.collection_datetime %}
+                  <div><strong>Collection Date &amp; Time:</strong> {{ item.collection_datetime }}</div>
+                {% endif %}
+                {% if item.return_instructions %}
+                  <div><strong>Instructions:</strong> {{ item.return_instructions }}</div>
+                {% endif %}
+              {% endif %}
+            </div>
+            {% if item.ai_tags %}
+              <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:0.75rem;">
+                {% for tag in item.ai_tags.split(',') %}
+                  <span class="badge badge-muted">{{ tag.strip() }}</span>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </div>
+
+          {% if map_lat is not none and map_lng is not none %}
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.45rem;">
+              <div style="font-size:0.84rem;font-weight:600;color:var(--text-muted);">
+                {{ 'Google Maps' if google_maps_api_key else 'OpenStreetMap' }}:
+                {{ 'Reported Location Pin' if show_exact_map else 'Approximate Public Area (~1 km)' }}
+                &bull; Nearby Matching Items ({{ nearby_map_items|length }})
+              </div>
+              <button type="button" id="viewLocationMapBtn" class="btn btn-primary btn-sm">
+                View Location on Map
+              </button>
+            </div>
+            <div id="itemMapContainer">
+              <div id="itemDetailMap" class="map-box" style="height:240px;margin-bottom:1rem;"
+                data-lat="{{ map_lat }}" data-lng="{{ map_lng }}" data-title="{{ item.title }}"
+                data-location="{{ item.location_name }}"
+                data-approx="{{ 'false' if show_exact_map else 'true' }}"></div>
+            </div>
+          {% endif %}
+
+          <!-- Scannable Item QR Code -->
+          <div style="display:flex;align-items:center;gap:1rem;padding:1rem;border:1px solid var(--border);border-radius:12px;background:var(--bg);flex-wrap:wrap;">
+            {% if qr_rec and qr_rec.is_active %}
+              <img src="{{ url_for('qr_image', qr_token=qr_rec.qr_token, fmt='svg') }}" alt="QR Code for {{ item.title }}"
+                style="width:104px;height:104px;background:#fff;padding:6px;border-radius:8px;border:1px solid var(--border);flex-shrink:0;">
+              <div style="flex:1;min-width:210px;">
+                <strong style="font-size:0.98rem;">{{ t.qr_title }}</strong>
+                <p style="margin:0.2rem 0 0.55rem;font-size:0.8rem;color:var(--text-muted);">
+                  Scan with any mobile camera to open safe item details, click <em>I Found This Item</em>, and message privately without exposing phone/email.
+                </p>
+                <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                  <a href="{{ url_for('qr_image', qr_token=qr_rec.qr_token, fmt='png', download=1) }}" class="btn btn-primary btn-sm">Download QR (PNG)</a>
+                  <a href="{{ url_for('qr_image', qr_token=qr_rec.qr_token, fmt='svg', download=1) }}" class="btn btn-outline btn-sm">Download QR (SVG)</a>
+                  <a href="{{ url_for('qr_scan_page', qr_token=qr_rec.qr_token) }}" class="btn btn-outline btn-sm">Open Scan Page</a>
+                </div>
+              </div>
+            {% else %}
+              <div class="alert alert-warning" style="width:100%;margin:0;">
+                <span>QR code for this item is currently disabled by an administrator.</span>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Claim Verification Form -->
+      <div class="form-card">
+        {% if current_user and (current_user.id == item.user_id or current_user.is_admin) and item.hidden_detail %}
+          <div class="alert alert-info" style="margin-bottom:1.1rem;flex-direction:column;align-items:flex-start;">
+            <strong>Private Hidden Verification Detail (Visible only to Reporter &amp; Admin)</strong>
+            <span>{{ item.hidden_detail }}</span>
+          </div>
+        {% endif %}
+
+        {% if current_user and current_user.id == item.user_id %}
+          <h2 style="margin:0 0 0.5rem;font-size:1.3rem;">Manage Your Report</h2>
+          <p style="color:var(--text-muted);margin:0 0 1rem;">Current Status: <span class="badge badge-{{ item.status_badge() }}">{{ item.status }}</span></p>
+          <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+            {% if item.report_type == 'lost' and not item.is_deleted and item.status not in ('Found by Owner', 'Successfully Returned', 'Delivered') %}
+              <form method="post" action="{{ url_for('mark_item_found', item_id=item.id) }}"
+                onsubmit="return confirm('Have you found this item yourself? It will be marked as Found by Owner and removed from active search and AI matching.');">
+                <button type="submit" class="btn btn-emerald">Mark as Found</button>
+              </form>
+            {% endif %}
+            {% if not item.is_deleted %}
+              <form method="post" action="{{ url_for('delete_item', item_id=item.id) }}"
+                onsubmit="return confirm('Are you sure you want to delete this report from active listings?');">
+                <button type="submit" class="btn btn-rose">Delete Report</button>
+              </form>
+            {% endif %}
+          </div>
+        {% else %}
+          <h2 style="margin:0 0 0.4rem;font-size:1.35rem;">
+            {{ 'Claim This Found Item' if item.report_type == 'found' else 'Report Having Found This Item' }}
+          </h2>
+          <p style="color:var(--text-muted);margin:0 0 1.2rem;font-size:0.92rem;">
+            ReFind protects owners and finders with verified claims. Provide specific details only the true owner/finder would know.
+          </p>
+
+          {% if user_existing_claim %}
+            <div class="alert alert-info">
+              <div>
+                <strong>Claim Status: {{ user_existing_claim.status|upper }}</strong><br>
+                Submitted on {{ user_existing_claim.created_at.strftime('%Y-%m-%d') }}.
+                {% if user_existing_claim.admin_notes %}
+                  <br><em>Admin Note: {{ user_existing_claim.admin_notes }}</em>
+                {% endif %}
+              </div>
+            </div>
+          {% elif current_user %}
+            <form method="post" action="{{ url_for('submit_claim', item_id=item.id) }}">
+              {% if user_opposite_items %}
+                <div class="form-group">
+                  <label class="form-label" for="matched_item_id">Link Your Related Report (Optional)</label>
+                  <select class="form-control" id="matched_item_id" name="matched_item_id">
+                    <option value="">-- Select your matching report --</option>
+                    {% for opp in user_opposite_items %}
+                      <option value="{{ opp.id }}">{{ opp.title }} ({{ opp.event_date }})</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              {% endif %}
+
+              <div class="form-group">
+                <label class="form-label" for="proof_description">Verification Proof *</label>
+                <textarea class="form-control" id="proof_description" name="proof_description" rows="3" required
+                  placeholder="Describe hidden contents, serial numbers, wallpaper, key tags, or exact place lost..."></textarea>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="identifying_marks">Unique Identifying Marks</label>
+                <input class="form-control" type="text" id="identifying_marks" name="identifying_marks"
+                  placeholder="e.g., Scratch on bottom left corner, NASA pin on strap">
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Submit Verification Claim</button>
+            </form>
+          {% else %}
+            <div class="alert alert-warning">
+              <span>Please log in to submit a verified claim for this item.</span>
+              <a href="{{ url_for('login', next=request.path) }}" class="btn btn-primary btn-sm">Login</a>
+            </div>
+          {% endif %}
+        {% endif %}
+
+        <!-- Contact Permission Request Feature (Supports Found items & Lost QR items) -->
+        <div id="contact-permission" style="margin-top:1.5rem;padding-top:1.35rem;border-top:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.75rem;">
+            <h3 style="margin:0;font-size:1.12rem;">Contact Permission</h3>
+            <span class="badge badge-info">Phone Privacy Protected</span>
+          </div>
+
+          {% if current_user %}
+            {% if current_user.id == item.user_id %}
+              {% if incoming_contact_requests %}
+                <div style="display:flex;flex-direction:column;gap:0.65rem;">
+                  {% for cr in incoming_contact_requests %}
+                    <div class="score-box">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.35rem;">
+                        <strong>{{ cr.requester.full_name }}</strong>
+                        <span class="badge {{ 'badge-approved' if cr.status == 'Accepted' else ('badge-rejected' if cr.status == 'Rejected' else 'badge-pending') }}">{{ cr.status }}</span>
+                      </div>
+                      {% if cr.message %}
+                        <p style="margin:0 0 0.6rem;font-size:0.86rem;color:var(--text-muted);">{{ cr.message }}</p>
+                      {% endif %}
+                      {% if cr.status == 'Pending' %}
+                        <form method="post" action="{{ url_for('respond_contact_request', req_id=cr.id) }}" style="display:flex;gap:0.5rem;">
+                          <button type="submit" name="decision" value="Accepted" class="btn btn-emerald btn-sm" style="flex:1;">Accept</button>
+                          <button type="submit" name="decision" value="Rejected" class="btn btn-rose btn-sm" style="flex:1;">Reject</button>
+                        </form>
+                      {% endif %}
+                    </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <p style="font-size:0.86rem;color:var(--text-muted);margin:0;">
+                  Your phone number is hidden publicly. When someone requests contact permission, you can Accept or Reject here.
+                </p>
+              {% endif %}
+            {% elif user_contact_request %}
+              {% set approved_contact = finder_contact if item.report_type == 'found' else owner_qr_contact %}
+              <div class="score-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
+                  <strong>Contact Request Status</strong>
+                  <span class="badge {{ 'badge-approved' if user_contact_request.status == 'Accepted' else ('badge-rejected' if user_contact_request.status == 'Rejected' else 'badge-pending') }}">
+                    {{ user_contact_request.status }}
+                  </span>
+                </div>
+                {% if user_contact_request.status == 'Accepted' and approved_contact %}
+                  <div style="font-size:0.88rem;display:grid;gap:0.3rem;">
+                    <div><strong>Reporter Name:</strong> {{ approved_contact.full_name }}</div>
+                    <div><strong>Phone Number:</strong> <strong style="color:var(--emerald);">{{ approved_contact.phone }}</strong></div>
+                    <div><strong>Email:</strong> {{ approved_contact.email }}</div>
+                    {% if approved_contact.exact_location %}
+                      <div><strong>Exact Location:</strong> {{ approved_contact.exact_location }}</div>
+                    {% endif %}
+                  </div>
+                {% elif user_contact_request.status == 'Rejected' %}
+                  <p style="margin:0;font-size:0.86rem;color:var(--text-muted);">
+                    Your contact request was declined. The reporter's phone number remains private.
+                  </p>
+                {% else %}
+                  <p style="margin:0;font-size:0.86rem;color:var(--text-muted);">
+                    Waiting for approval. Phone number stays hidden until accepted.
+                  </p>
+                {% endif %}
+              </div>
+            {% else %}
+              <form method="post" action="{{ url_for('request_contact_permission', item_id=item.id) }}" class="score-box">
+                <p style="margin:0 0 0.65rem;font-size:0.86rem;color:var(--text-muted);">
+                  The reporter's phone number is hidden. Send a contact permission request to coordinate return.
+                </p>
+                {% if user_opposite_items %}
+                  <div class="form-group" style="margin-bottom:0.65rem;">
+                    <select class="form-control" name="lost_item_id">
+                      <option value="">-- Link your matching report (optional) --</option>
+                      {% for opp in user_opposite_items %}
+                        <option value="{{ opp.id }}">{{ opp.title }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                {% endif %}
+                <div class="form-group" style="margin-bottom:0.65rem;">
+                  <input class="form-control" type="text" name="message" placeholder="Short note (e.g., Found your ID card / Lost near library)...">
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm" style="width:100%;">Request Contact Permission</button>
+              </form>
+            {% endif %}
+          {% else %}
+            <p style="font-size:0.88rem;color:var(--text-muted);margin:0;">
+              <a href="{{ url_for('login', next=request.path) }}">Log in</a> to request contact permission.
+            </p>
+          {% endif %}
+        </div>
+
+        <!-- Item Collection & Return Workflow -->
+        {% if item.report_type == 'found' %}
+          <div id="return-workflow" style="margin-top:1.6rem;padding-top:1.4rem;border-top:1px solid var(--border);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.75rem;">
+              <h3 style="margin:0;font-size:1.15rem;">Item Collection &amp; Return Workflow</h3>
+              <span class="badge badge-{{ item.status_badge() }}">{{ item.status }}</span>
+            </div>
+
+            {% if current_user %}
+              {% if return_requests %}
+                {% for rr in return_requests %}
+                  <div class="score-box" style="margin-bottom:1rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem;">
+                      <strong>Return Request #{{ rr.id }} &bull; {{ rr.owner.full_name }}</strong>
+                      <span class="badge {{ 'badge-approved' if rr.ownership_verified else 'badge-pending' }}">
+                        {{ 'Ownership Verified (' + (rr.verified_by or '')|capitalize + ')' if rr.ownership_verified else 'Awaiting Ownership Verification' }}
+                      </span>
+                    </div>
+
+                    <div style="font-size:0.86rem;display:grid;gap:0.35rem;margin-bottom:0.75rem;">
+                      <div><strong>Status:</strong> <span class="badge badge-matched">{{ rr.status }}</span></div>
+                      <div><strong>Return Option:</strong> {{ rr.option_label() }}</div>
+                      <div><strong>Collection / Office Address:</strong> {{ rr.collection_location or 'Pending' }}</div>
+                      {% if rr.collection_datetime %}
+                        <div><strong>Date &amp; Time:</strong> {{ rr.collection_datetime }}</div>
+                      {% endif %}
+                      {% if rr.collection_instructions %}
+                        <div><strong>Instructions:</strong> {{ rr.collection_instructions }}</div>
+                      {% endif %}
+                      {% if rr.courier_name or rr.tracking_reference %}
+                        <div><strong>Courier:</strong> {{ rr.courier_name or 'N/A' }} &bull; <strong>Tracking:</strong> {{ rr.tracking_reference or 'N/A' }}</div>
+                      {% endif %}
+                      {% if rr.delivery_address %}
+                        <div><strong>Delivery Address Note (Private):</strong> {{ rr.delivery_address }}</div>
+                      {% endif %}
+                    </div>
+
+                    <div style="padding:0.55rem 0.75rem;background:var(--purple-soft);border:1px solid #ddd6fe;border-radius:8px;font-size:0.84rem;margin-bottom:0.8rem;">
+                      <strong style="color:var(--purple-dark);">Owner's Private Hidden Identifying Details:</strong><br>
+                      {{ rr.hidden_identifying_details }}
+                    </div>
+
+                    {% if (current_user.id == rr.finder_id or current_user.is_admin) and not rr.ownership_verified %}
+                      <form method="post" action="{{ url_for('accept_return_request', req_id=rr.id) }}" style="display:grid;gap:0.5rem;">
+                        <strong style="font-size:0.88rem;">Verify Ownership &amp; Confirm Collection Option</strong>
+                        <select class="form-control" name="return_option">
+                          {% for key, label in return_options.items() %}
+                            <option value="{{ key }}" {% if rr.return_option == key %}selected{% endif %}>{{ label }}</option>
+                          {% endfor %}
+                        </select>
+                        <input class="form-control" type="text" name="collection_location" value="{{ rr.collection_location or '' }}" placeholder="Safe public spot / College Lost &amp; Found Office address">
+                        <input class="form-control" type="text" name="collection_datetime" value="{{ rr.collection_datetime or '' }}" placeholder="Collection Date &amp; Time (e.g., 2026-12-15 03:30 PM)">
+                        <input class="form-control" type="text" name="collection_instructions" value="{{ rr.collection_instructions or '' }}" placeholder="Collection or ID verification instructions">
+                        <div class="grid-2">
+                          <input class="form-control" type="text" name="courier_name" placeholder="Option C: Courier Name (optional)">
+                          <input class="form-control" type="text" name="tracking_reference" placeholder="Option C: Tracking Ref (optional)">
+                        </div>
+                        <button type="submit" class="btn btn-emerald btn-sm">Verify Ownership &amp; Accept Return Request</button>
+                      </form>
+                    {% elif rr.ownership_verified and rr.status != 'Successfully Returned' %}
+                      <div style="display:grid;gap:0.5rem;">
+                        {% if current_user.id == rr.finder_id or current_user.is_admin %}
+                          {% if rr.return_option == 'delivery_courier' %}
+                            <form method="post" action="{{ url_for('update_return_status', req_id=rr.id) }}" style="display:grid;gap:0.4rem;">
+                              <div class="grid-2">
+                                <input class="form-control" type="text" name="courier_name" value="{{ rr.courier_name or '' }}" placeholder="Courier Service Name">
+                                <input class="form-control" type="text" name="tracking_reference" value="{{ rr.tracking_reference or '' }}" placeholder="Tracking Number">
+                              </div>
+                              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                                <button type="submit" name="status" value="Dispatched" class="btn btn-primary btn-sm">Mark Dispatched</button>
+                                <button type="submit" name="status" value="Delivered" class="btn btn-emerald btn-sm">Mark Delivered</button>
+                              </div>
+                            </form>
+                          {% elif rr.return_option == 'college_office' and rr.status != 'Submitted to Lost and Found Office' %}
+                            <form method="post" action="{{ url_for('update_return_status', req_id=rr.id) }}">
+                              <button type="submit" name="status" value="Submitted to Lost and Found Office" class="btn btn-primary btn-sm">Confirm Submitted to Lost &amp; Found Office</button>
+                            </form>
+                          {% endif %}
+                        {% endif %}
+
+                        <form method="post" action="{{ url_for('update_return_status', req_id=rr.id) }}" style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                          {% if current_user.id == rr.owner_id and rr.return_option == 'delivery_courier' and rr.status == 'Dispatched' %}
+                            <button type="submit" name="status" value="Delivered" class="btn btn-primary btn-sm">Confirm Delivered</button>
+                          {% endif %}
+                          <button type="submit" name="status" value="Successfully Returned" class="btn btn-emerald btn-sm">Confirm Successfully Returned</button>
+                        </form>
+                      </div>
+                    {% endif %}
+                  </div>
+                {% endfor %}
+              {% endif %}
+
+              {% if current_user.id != item.user_id and not return_requests %}
+                <form method="post" action="{{ url_for('create_return_request', item_id=item.id) }}" class="score-box">
+                  <strong style="display:block;margin-bottom:0.5rem;">Request Return &amp; Choose Collection Option</strong>
+                  {% if user_opposite_items %}
+                    <div class="form-group">
+                      <label class="form-label" for="lost_item_id">Link Your Lost Report (Optional)</label>
+                      <select class="form-control" id="lost_item_id" name="lost_item_id">
+                        <option value="">-- Select your lost report --</option>
+                        {% for opp in user_opposite_items %}
+                          <option value="{{ opp.id }}">{{ opp.title }} ({{ opp.event_date }})</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                  {% endif %}
+                  <div class="form-group">
+                    <label class="form-label" for="req_return_option">Collection / Return Option *</label>
+                    <select class="form-control" id="req_return_option" name="return_option" required>
+                      {% for key, label in return_options.items() %}
+                        <option value="{{ key }}" {% if item.return_option == key %}selected{% endif %}>{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="hidden_identifying_details">Hidden Identifying Details (Private Verification) *</label>
+                    <textarea class="form-control" id="hidden_identifying_details" name="hidden_identifying_details" rows="2" required
+                      placeholder="Provide secret details only the true owner knows (never shown publicly)..."></textarea>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="delivery_address">Option C Delivery Address Note (Only if choosing courier)</label>
+                    <input class="form-control" type="text" id="delivery_address" name="delivery_address"
+                      placeholder="Optional delivery destination note (arranged manually without charges)">
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-sm" style="width:100%;">Submit Return Request</button>
+                </form>
+              {% endif %}
+            {% else %}
+              <p style="font-size:0.88rem;color:var(--text-muted);margin:0;">
+                <a href="{{ url_for('login', next=request.path) }}">Log in</a> to verify ownership and request item collection.
+              </p>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <!-- Secure In-App Messaging Panel -->
+        <div id="secure-messaging" style="margin-top:1.6rem;padding-top:1.4rem;border-top:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;">
+            <h3 style="margin:0;font-size:1.1rem;">Secure In-App Relay Messaging</h3>
+            <span class="badge badge-info">Private &bull; No Phone/Email Exposed</span>
+          </div>
+
+          {% if current_user %}
+            {% if secure_messages %}
+              <div style="display:flex;flex-direction:column;gap:0.55rem;max-height:220px;overflow-y:auto;margin-bottom:0.85rem;padding:0.65rem;background:var(--bg);border:1px solid var(--border);border-radius:10px;">
+                {% for msg in secure_messages %}
+                  <div style="padding:0.55rem 0.75rem;border-radius:8px;background:{{ '#eff6ff' if msg.sender_id == current_user.id else '#ffffff' }};border:1px solid var(--border);">
+                    <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-muted);margin-bottom:0.2rem;">
+                      <strong>
+                        {% if msg.sender_id == current_user.id %}
+                          You
+                        {% elif item.report_type == 'found' and msg.sender_id == item.user_id and not finder_contact %}
+                          Finder (ReFind Relay)
+                        {% else %}
+                          {{ msg.sender.full_name }}
+                        {% endif %}
+                      </strong>
+                      <span>{{ msg.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                    </div>
+                    <div style="font-size:0.9rem;">{{ msg.body }}</div>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p style="font-size:0.86rem;color:var(--text-muted);margin:0 0 0.75rem;">
+                No private messages yet. Start a secure conversation without revealing personal contact info.
+              </p>
+            {% endif %}
+
+            {% if current_user.id != item.user_id or conversation_partners %}
+              <form method="post" action="{{ url_for('send_secure_message', item_id=item.id) }}">
+                {% if current_user.id == item.user_id %}
+                  <div class="form-group" style="margin-bottom:0.6rem;">
+                    <label class="form-label" for="recipient_id" style="font-size:0.82rem;">Reply To</label>
+                    <select class="form-control" id="recipient_id" name="recipient_id" required>
+                      {% for p in conversation_partners %}
+                        <option value="{{ p.id }}">{{ p.full_name }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                {% endif %}
+                <div style="display:flex;gap:0.5rem;">
+                  <input class="form-control" type="text" name="body" required placeholder="Write a secure message...">
+                  <button type="submit" class="btn btn-purple btn-sm">Send</button>
+                </div>
+              </form>
+            {% else %}
+              <p style="font-size:0.84rem;color:var(--text-muted);margin:0;">
+                Waiting for a potential finder/owner to reach out or match with your item.
+              </p>
+            {% endif %}
+          {% else %}
+            <p style="font-size:0.88rem;color:var(--text-muted);margin:0;">
+              <a href="{{ url_for('login', next=request.path) }}">Log in</a> to message the reporter securely via ReFind Relay.
+            </p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Smart Match Score Section -->
+    <div style="margin-top:2.5rem;">
+      <div class="section-header">
+        <div>
+          <span class="badge badge-matched">AI Smart Match Score</span>
+          <h2 class="section-title" style="margin-top:0.45rem;">
+            Best Possible {{ 'Found' if item.report_type == 'lost' else 'Lost' }} Matches (Ranked Best First)
+          </h2>
+          <p class="section-sub">
+            Calculated across Visual Image Similarity (40%), Category & Text (25%), Location Proximity (20%), and Date Relevance (15%).
+          </p>
+        </div>
+      </div>
+
+      {% if match_rows %}
+        <div class="grid-3">
+          {% for match, cand, dist_km in match_rows %}
+            <article class="card">
+              {% if cand.image_filename %}
+                <img class="item-thumb" src="{{ url_for('static', filename='uploads/' + cand.image_filename) }}" alt="{{ cand.title }}">
+              {% else %}
+                <div class="item-thumb-placeholder">No Photo Uploaded</div>
+              {% endif %}
+              <div class="card-body">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
+                  <span class="badge badge-{{ cand.report_type }}">{{ cand.report_type }}</span>
+                  <strong style="color:var(--primary);font-size:1.05rem;">{{ match.overall_score }}% Match</strong>
+                </div>
+
+                <h3 style="margin:0 0 0.35rem;font-size:1.03rem;">{{ cand.title }}</h3>
+                <div style="font-size:0.83rem;color:var(--text-muted);margin-bottom:0.8rem;">
+                  &#128205; {{ cand.location_name }} &bull; {{ cand.event_date }}
+                  {% if dist_km is not none %}
+                    <br>
+                    <strong style="color:var(--purple);">
+                      {{ dist_km }} km away{% if dist_km < 1.0 %} ({{ (dist_km * 1000) | round | int }} m){% endif %}
+                    </strong>
+                    {% if dist_km <= nearby_radius_km %}
+                      <span class="badge badge-emerald" style="margin-left:0.35rem;">Nearby (&le; {{ nearby_match_radius_meters }}m)</span>
+                    {% endif %}
+                  {% endif %}
+                </div>
+
+                <div class="score-box" style="margin-bottom:0.9rem;">
+                  <div class="score-bar-row">
+                    <div class="score-bar-label"><span>Image Similarity</span><span>{{ match.image_score }}%</span></div>
+                    <div class="score-track"><div class="score-fill" style="width:{{ match.image_score }}%;"></div></div>
+                  </div>
+                  <div class="score-bar-row">
+                    <div class="score-bar-label"><span>Category Similarity</span><span>{{ match.category_score }}%</span></div>
+                    <div class="score-track"><div class="score-fill emerald" style="width:{{ match.category_score }}%;"></div></div>
+                  </div>
+                  <div class="score-bar-row">
+                    <div class="score-bar-label"><span>Location Similarity</span><span>{{ match.location_score }}%</span></div>
+                    <div class="score-track"><div class="score-fill amber" style="width:{{ match.location_score }}%;"></div></div>
+                  </div>
+                  <div class="score-bar-row" style="margin-bottom:0;">
+                    <div class="score-bar-label"><span>Date Similarity</span><span>{{ match.date_score }}%</span></div>
+                    <div class="score-track"><div class="score-fill violet" style="width:{{ match.date_score }}%;"></div></div>
+                  </div>
+                </div>
+
+                <a href="{{ url_for('item_detail', item_id=cand.id) }}" class="btn btn-outline btn-sm" style="margin-top:auto;">Inspect & Claim Match</a>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="card" style="padding:2rem;text-align:center;color:var(--text-muted);">
+          No opposite-type reports exist yet to compare against.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.REFIND_NEARBY_MATCHES = {{ nearby_map_items | tojson }};
+</script>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ t.heatmap_title }} – ReFind{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="badge badge-matched">Geo-Intelligence</span>
+        <h1 class="section-title" style="margin-top:0.45rem;">{{ t.heatmap_title }}</h1>
+        <p class="section-sub">{{ t.heatmap_sub }}</p>
+      </div>
+      <div style="display:flex;gap:0.5rem;">
+        <a href="{{ url_for('search') }}" class="btn btn-outline btn-sm">List View</a>
+        <a href="{{ url_for('report_lost') }}" class="btn btn-rose btn-sm">{{ t.btn_report_lost }}</a>
+      </div>
+    </div>
+
+    <div class="grid-2" style="align-items:start;">
+      <div class="card" style="padding:1rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;flex-wrap:wrap;gap:0.5rem;">
+          <strong>Interactive Lost &amp; Found Density Map</strong>
+          <div style="display:flex;gap:0.5rem;font-size:0.8rem;">
+            <span class="badge badge-lost">Lost Hotspot ({{ lost_count }})</span>
+            <span class="badge badge-found">Found Item ({{ found_count }})</span>
+          </div>
+        </div>
+        <div id="lostHeatmapMap" class="map-box" style="height:400px;"></div>
+      </div>
+
+      <div class="card" style="padding:1.4rem;">
+        <h2 style="margin-top:0;font-size:1.2rem;">Top Lost-Item Hotspots</h2>
+        <p style="color:var(--text-muted);font-size:0.9rem;margin-top:0;">
+          Areas with the highest concentration of reported lost belongings.
+        </p>
+
+        {% if hotspots %}
+          <div style="display:flex;flex-direction:column;gap:0.85rem;margin-top:1rem;">
+            {% set max_cnt = hotspots[0].count if hotspots[0].count > 0 else 1 %}
+            {% for hs in hotspots %}
+              <div class="score-bar-row" style="margin-bottom:0;">
+                <div class="score-bar-label">
+                  <span>&#128205; {{ hs.location }}</span>
+                  <span>{{ hs.count }} report(s)</span>
+                </div>
+                <div class="score-track">
+                  <div class="score-fill" style="width:{{ ((hs.count / max_cnt) * 100)|round(0) }}%;background:linear-gradient(90deg, #e11d48, #7c3aed);"></div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p style="color:var(--text-muted);">No lost-item locations recorded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js" crossorigin=""></script>
+<script>
+  window.REFIND_HEAT_POINTS = {{ heat_points | tojson }};
+</script>
+{% endblock %}

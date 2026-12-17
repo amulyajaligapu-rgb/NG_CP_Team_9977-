@@ -1,0 +1,6 @@
+Flask
+gunicorn
+qrcode
+SQLAlchemy
+Flask-SQLAlchemy
+Pillow

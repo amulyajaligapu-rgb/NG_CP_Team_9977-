@@ -1,0 +1,545 @@
+{% extends "base.html" %}
+{% block title %}User Dashboard – ReFind{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h1 class="section-title">{{ t.dash_welcome }}, {{ current_user.full_name }}</h1>
+        <p class="section-sub">{{ t.dash_sub }}</p>
+      </div>
+      <div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;">
+        <a href="{{ url_for('leaderboard') }}" class="badge badge-info" style="padding:0.45rem 0.85rem;font-size:0.84rem;">
+          &#127942; {{ current_user.reward_points }} {{ t.points_label }}
+        </a>
+        <a href="{{ url_for('report_lost') }}" class="btn btn-rose btn-sm">{{ t.btn_report_lost }}</a>
+        <a href="{{ url_for('report_found') }}" class="btn btn-emerald btn-sm">{{ t.btn_report_found }}</a>
+      </div>
+    </div>
+
+    <div class="stats-grid" style="margin-bottom:1.8rem;">
+      <div class="stat-card">
+        <div class="stat-num" style="color:var(--rose);">{{ my_lost|length }}</div>
+        <div class="stat-label">{{ t.dash_tab_lost }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:var(--emerald);">{{ my_found|length }}</div>
+        <div class="stat-label">{{ t.dash_tab_found }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">{{ possible_matches|length }}</div>
+        <div class="stat-label">{{ t.dash_tab_matches }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:var(--amber);">{{ my_claims|length + claims_on_my_items|length }}</div>
+        <div class="stat-label">{{ t.dash_tab_claims }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">{{ current_user.reward_points }}</div>
+        <div class="stat-label">{{ t.points_label }}</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="tabs" data-tab-group="user-dashboard">
+        <button type="button" class="tab-btn active" data-tab-target="tab-matches">{{ t.dash_tab_matches }} ({{ possible_matches|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="tab-confirmed">Confirmed Matches ({{ confirmed_matches|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="tab-lost">{{ t.dash_tab_lost }} ({{ my_lost|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="tab-found">{{ t.dash_tab_found }} ({{ my_found|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="tab-resolved">Resolved Reports ({{ resolved_reports|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="tab-notifications">
+          {{ t.dash_tab_notifs }} ({{ notifications|length }})
+        </button>
+        <button type="button" class="tab-btn" data-tab-target="tab-contact-requests">Contact Requests ({{ incoming_contact_requests|length + outgoing_contact_requests|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="tab-returns">Return Tracking ({{ my_return_requests|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="tab-claims">{{ t.dash_tab_claims }} ({{ my_claims|length + claims_on_my_items|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="tab-messages">{{ t.dash_tab_messages }} ({{ secure_messages|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="tab-privacy">Privacy Settings</button>
+      </div>
+
+      <!-- Tab 1: Possible Matches -->
+      <div id="tab-matches" class="tab-panel active">
+        {% if possible_matches %}
+          <div class="grid-3">
+            {% for m in possible_matches %}
+              <div class="card">
+                <div class="card-body">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;">
+                    <span class="badge badge-matched">AI Smart Match</span>
+                    <strong style="color:var(--primary);font-size:1.1rem;">{{ m.overall_score }}%</strong>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.55rem;margin-bottom:0.75rem;">
+                    <div style="border:1px solid var(--border);border-radius:8px;padding:0.4rem;">
+                      <span class="badge badge-lost" style="margin-bottom:0.25rem;">Lost</span>
+                      {% if m.lost_item.image_filename %}
+                        <img src="{{ url_for('static', filename='uploads/' + m.lost_item.image_filename) }}" alt="{{ m.lost_item.title }}" style="height:76px;width:100%;object-fit:cover;border-radius:6px;">
+                      {% endif %}
+                      <div style="font-size:0.8rem;font-weight:700;margin-top:0.3rem;"><a href="{{ url_for('item_detail', item_id=m.lost_item.id) }}">{{ m.lost_item.title }}</a></div>
+                    </div>
+                    <div style="border:1px solid var(--border);border-radius:8px;padding:0.4rem;">
+                      <span class="badge badge-found" style="margin-bottom:0.25rem;">Found</span>
+                      {% if m.found_item.image_filename %}
+                        <img src="{{ url_for('static', filename='uploads/' + m.found_item.image_filename) }}" alt="{{ m.found_item.title }}" style="height:76px;width:100%;object-fit:cover;border-radius:6px;">
+                      {% endif %}
+                      <div style="font-size:0.8rem;font-weight:700;margin-top:0.3rem;"><a href="{{ url_for('item_detail', item_id=m.found_item.id) }}">{{ m.found_item.title }}</a></div>
+                    </div>
+                  </div>
+                  <div class="score-box" style="margin-bottom:0.85rem;">
+                    <div class="score-bar-row">
+                      <div class="score-bar-label"><span>Image</span><span>{{ m.image_score }}%</span></div>
+                      <div class="score-track"><div class="score-fill" style="width:{{ m.image_score }}%;"></div></div>
+                    </div>
+                    <div class="score-bar-row">
+                      <div class="score-bar-label"><span>Category</span><span>{{ m.category_score }}%</span></div>
+                      <div class="score-track"><div class="score-fill emerald" style="width:{{ m.category_score }}%;"></div></div>
+                    </div>
+                    <div class="score-bar-row">
+                      <div class="score-bar-label"><span>Location</span><span>{{ m.location_score }}%</span></div>
+                      <div class="score-track"><div class="score-fill amber" style="width:{{ m.location_score }}%;"></div></div>
+                    </div>
+                    <div class="score-bar-row" style="margin-bottom:0;">
+                      <div class="score-bar-label"><span>Date</span><span>{{ m.date_score }}%</span></div>
+                      <div class="score-track"><div class="score-fill violet" style="width:{{ m.date_score }}%;"></div></div>
+                    </div>
+                  </div>
+                  <a href="{{ url_for('item_detail', item_id=m.found_item.id if m.lost_item.user_id == current_user.id else m.lost_item.id) }}" class="btn btn-primary btn-sm" style="margin-top:auto;">Review & Claim Match</a>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="card" style="padding:2rem;text-align:center;color:var(--text-muted);">
+            No AI matches yet. Report an item to automatically trigger AI Smart Match comparisons.
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Tab 1B: Confirmed Matches (Owner Dashboard with Finder Contact) -->
+      <div id="tab-confirmed" class="tab-panel">
+        {% if confirmed_matches %}
+          <div class="grid-3">
+            {% for cm in confirmed_matches %}
+              <div class="card">
+                {% if cm.found_item.image_filename %}
+                  <img class="item-thumb" src="{{ url_for('static', filename='uploads/' + cm.found_item.image_filename) }}" alt="{{ cm.found_item.title }}">
+                {% endif %}
+                <div class="card-body">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
+                    <span class="badge badge-approved">Match Confirmed</span>
+                    <span class="badge badge-{{ cm.found_item.status_badge() }}">{{ cm.status }}</span>
+                  </div>
+                  <h3 style="margin:0 0 0.5rem;font-size:1.05rem;">{{ cm.found_item.title }}</h3>
+                  <div class="score-box" style="font-size:0.84rem;display:grid;gap:0.35rem;margin-bottom:0.85rem;">
+                    <div><strong>Finder Name:</strong> {{ cm.finder_contact.full_name }}</div>
+                    <div><strong>Finder Email:</strong> {{ cm.finder_contact.email }}</div>
+                    <div>
+                      <strong>Finder Phone:</strong>
+                      {% if cm.finder_contact.phone %}
+                        {{ cm.finder_contact.phone }}
+                      {% else %}
+                        <span style="color:var(--text-muted);">Hidden by finder (use email or In-App Relay)</span>
+                      {% endif %}
+                    </div>
+                    <div><strong>Return Method:</strong> {{ cm.return_option }}</div>
+                    <div><strong>Collection Location:</strong> {{ cm.collection_location }}</div>
+                    <div><strong>Collection Date &amp; Time:</strong> {{ cm.collection_datetime }}</div>
+                    <div><strong>Return Status:</strong> {{ cm.status }}</div>
+                  </div>
+                  <a href="{{ url_for('item_detail', item_id=cm.found_item.id) }}#return-workflow" class="btn btn-primary btn-sm" style="margin-top:auto;">Open Collection &amp; Messaging</a>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="card" style="padding:2rem;text-align:center;color:var(--text-muted);">
+            No confirmed matches yet. Finder contact details appear here only after ownership verification is approved.
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Tab 2: My Lost Reports -->
+      <div id="tab-lost" class="tab-panel">
+        {% if my_lost %}
+          <div class="grid-3">
+            {% for item in my_lost %}
+              <div class="card">
+                {% if item.image_filename %}
+                  <img class="item-thumb" src="{{ url_for('static', filename='uploads/' + item.image_filename) }}" alt="{{ item.title }}">
+                {% endif %}
+                <div class="card-body">
+                  <div style="display:flex;justify-content:space-between;margin-bottom:0.4rem;">
+                    <span class="badge badge-lost">Lost</span>
+                    <span class="badge badge-{{ item.status_badge() }}">{{ item.status }}</span>
+                  </div>
+                  <h3 style="margin:0;font-size:1.05rem;">{{ item.title }}</h3>
+                  <div class="item-meta">
+                    <span>{{ item.category }}</span>
+                    <span>{{ item.location_name }}</span>
+                    <span>{{ item.event_date }}</span>
+                  </div>
+                  <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:auto;">
+                    <a href="{{ url_for('item_detail', item_id=item.id) }}" class="btn btn-outline btn-sm" style="flex:1;">View &amp; QR</a>
+                    {% if item.qr_code and item.qr_code.is_active %}
+                      <a href="{{ url_for('qr_image', qr_token=item.qr_code.qr_token, fmt='png', download=1) }}" class="btn btn-primary btn-sm">QR PNG</a>
+                    {% endif %}
+                    <form method="post" action="{{ url_for('mark_item_found', item_id=item.id) }}"
+                      onsubmit="return confirm('Have you found this item yourself? It will be marked as Found by Owner and removed from active search and AI matching.');">
+                      <button type="submit" class="btn btn-emerald btn-sm">Mark as Found</button>
+                    </form>
+                    <form method="post" action="{{ url_for('delete_item', item_id=item.id) }}"
+                      onsubmit="return confirm('Are you sure you want to delete this lost item report from active listings?');">
+                      <button type="submit" class="btn btn-rose btn-sm">Delete Report</button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="card" style="padding:2rem;text-align:center;color:var(--text-muted);">No active lost item reports. Check Resolved Reports for past history.</div>
+        {% endif %}
+      </div>
+
+      <!-- Tab 3: My Found Reports -->
+      <div id="tab-found" class="tab-panel">
+        {% if my_found %}
+          <div class="grid-3">
+            {% for item in my_found %}
+              <div class="card">
+                {% if item.image_filename %}
+                  <img class="item-thumb" src="{{ url_for('static', filename='uploads/' + item.image_filename) }}" alt="{{ item.title }}">
+                {% endif %}
+                <div class="card-body">
+                  <div style="display:flex;justify-content:space-between;margin-bottom:0.4rem;">
+                    <span class="badge badge-found">Found</span>
+                    <span class="badge badge-{{ item.status_badge() }}">{{ item.status }}</span>
+                  </div>
+                  <h3 style="margin:0;font-size:1.05rem;">{{ item.title }}</h3>
+                  <div class="item-meta">
+                    <span>{{ item.category }}</span>
+                    <span>{{ item.location_name }}</span>
+                    <span>{{ item.event_date }}</span>
+                    <span>{{ item.return_option_label() }}</span>
+                  </div>
+                  <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:auto;">
+                    <a href="{{ url_for('item_detail', item_id=item.id) }}" class="btn btn-outline btn-sm" style="flex:1;">Manage &amp; QR</a>
+                    {% if item.qr_code and item.qr_code.is_active %}
+                      <a href="{{ url_for('qr_image', qr_token=item.qr_code.qr_token, fmt='png', download=1) }}" class="btn btn-primary btn-sm">QR PNG</a>
+                    {% endif %}
+                    <form method="post" action="{{ url_for('delete_item', item_id=item.id) }}"
+                      onsubmit="return confirm('Are you sure you want to delete this found item report from active listings?');">
+                      <button type="submit" class="btn btn-rose btn-sm">Delete Report</button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="card" style="padding:2rem;text-align:center;color:var(--text-muted);">You don't have any active found item reports.</div>
+        {% endif %}
+      </div>
+
+      <!-- Tab 3B: Resolved Reports History -->
+      <div id="tab-resolved" class="tab-panel">
+        {% if resolved_reports %}
+          <div class="grid-3">
+            {% for item in resolved_reports %}
+              <div class="card">
+                {% if item.image_filename %}
+                  <img class="item-thumb" src="{{ url_for('static', filename='uploads/' + item.image_filename) }}" alt="{{ item.title }}">
+                {% else %}
+                  <div class="item-thumb-placeholder">No Photo Uploaded</div>
+                {% endif %}
+                <div class="card-body">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.45rem;">
+                    <span class="badge badge-{{ item.report_type }}">{{ item.report_type }}</span>
+                    <span class="badge badge-{{ item.status_badge() }}">{{ item.status }}</span>
+                  </div>
+                  <h3 style="margin:0;font-size:1.05rem;">{{ item.title }}</h3>
+                  <div class="item-meta">
+                    <span><strong>Date Reported:</strong> {{ item.created_at.strftime('%Y-%m-%d') }} (Event: {{ item.event_date }})</span>
+                    <span><strong>Status:</strong> {{ item.status }}</span>
+                    <span><strong>Date Resolved:</strong> {{ (item.resolved_at or item.created_at).strftime('%Y-%m-%d') }}</span>
+                  </div>
+                  <a href="{{ url_for('item_detail', item_id=item.id) }}" class="btn btn-outline btn-sm" style="margin-top:auto;">View Archived Details</a>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="card" style="padding:2rem;text-align:center;color:var(--text-muted);">
+            No resolved reports yet. Items marked as "Found by Owner" or "Successfully Returned" appear here.
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Tab 4: Notifications -->
+      <div id="tab-notifications" class="tab-panel">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:0.85rem;">
+          <form method="post" action="{{ url_for('read_all_notifications') }}">
+            <button type="submit" class="btn btn-outline btn-sm">Mark All as Read</button>
+          </form>
+        </div>
+        {% if notifications %}
+          <div style="display:flex;flex-direction:column;gap:0.7rem;">
+            {% for n in notifications %}
+              <div class="card" style="padding:1rem;border-left:4px solid {{ 'var(--primary)' if not n.is_read else 'var(--border)' }};">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">
+                  <strong>{{ n.title }}</strong>
+                  <span style="font-size:0.8rem;color:var(--text-muted);">{{ n.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                </div>
+                <p style="margin:0.35rem 0 0;color:var(--text-muted);font-size:0.9rem;">{{ n.message }}</p>
+                {% if n.link %}
+                  <a href="{{ n.link }}" style="font-size:0.86rem;margin-top:0.4rem;display:inline-block;">Open Item &rarr;</a>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="card" style="padding:2rem;text-align:center;color:var(--text-muted);">No notifications yet.</div>
+        {% endif %}
+      </div>
+
+      <!-- Tab 5: Item Return Tracking -->
+      <div id="tab-returns" class="tab-panel">
+        {% if my_return_requests %}
+          <div style="display:flex;flex-direction:column;gap:0.95rem;">
+            {% for rr in my_return_requests %}
+              <div class="card" style="padding:1.15rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.65rem;">
+                  <div>
+                    <strong style="font-size:1.05rem;">
+                      <a href="{{ url_for('item_detail', item_id=rr.found_item_id) }}#return-workflow">{{ rr.found_item.title }}</a>
+                    </strong>
+                    <span style="color:var(--text-muted);font-size:0.86rem;margin-left:0.4rem;">
+                      ({{ 'You are Owner' if rr.owner_id == current_user.id else 'You are Finder' }})
+                    </span>
+                  </div>
+                  <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                    <span class="badge badge-matched">{{ rr.status }}</span>
+                    <span class="badge {{ 'badge-approved' if rr.ownership_verified else 'badge-pending' }}">
+                      {{ 'Ownership Verified' if rr.ownership_verified else 'Verification Pending' }}
+                    </span>
+                  </div>
+                </div>
+
+                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:0.55rem;font-size:0.86rem;color:var(--text-muted);margin-bottom:0.75rem;">
+                  <div><strong style="color:var(--text);">Return Method:</strong> {{ rr.option_label() }}</div>
+                  <div><strong style="color:var(--text);">Collection / Office:</strong> {{ rr.collection_location or 'Pending confirmation' }}</div>
+                  <div><strong style="color:var(--text);">Date &amp; Time:</strong> {{ rr.collection_datetime or 'To be scheduled' }}</div>
+                  {% if rr.courier_name or rr.tracking_reference %}
+                    <div><strong style="color:var(--text);">Courier / Tracking:</strong> {{ rr.courier_name or 'N/A' }} ({{ rr.tracking_reference or 'N/A' }})</div>
+                  {% endif %}
+                </div>
+
+                <!-- Lifecycle Pills -->
+                <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.8rem;">
+                  {% for st in item_statuses %}
+                    <span class="badge {{ 'badge-approved' if st == rr.status else 'badge-muted' }}" style="font-size:0.7rem;">{{ st }}</span>
+                  {% endfor %}
+                </div>
+
+                <div style="display:flex;gap:0.55rem;flex-wrap:wrap;">
+                  <a href="{{ url_for('item_detail', item_id=rr.found_item_id) }}#return-workflow" class="btn btn-primary btn-sm">Open Return Workflow &amp; Messaging</a>
+                  {% if rr.ownership_verified and rr.status != 'Successfully Returned' %}
+                    <form method="post" action="{{ url_for('update_return_status', req_id=rr.id) }}">
+                      <button type="submit" name="status" value="Successfully Returned" class="btn btn-emerald btn-sm">Confirm Successfully Returned</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="card" style="padding:2rem;text-align:center;color:var(--text-muted);">
+            No active return requests yet. When a match is found, submit a return request from the item's detail page.
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Tab 6: Claim Status -->
+      <div id="tab-claims" class="tab-panel">
+        <h3 style="margin-top:0;">Claims You Submitted</h3>
+        <div class="table-wrap" style="margin-bottom:1.5rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Verification Proof</th>
+                <th>Status</th>
+                <th>Admin Notes</th>
+                <th>Submitted</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in my_claims %}
+                <tr>
+                  <td><a href="{{ url_for('item_detail', item_id=c.item.id) }}"><strong>{{ c.item.title }}</strong></a></td>
+                  <td>{{ c.proof_description }}</td>
+                  <td><span class="badge badge-{{ c.status }}">{{ c.status }}</span></td>
+                  <td>{{ c.admin_notes or 'Awaiting review' }}</td>
+                  <td>{{ c.created_at.strftime('%Y-%m-%d') }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="5" style="color:var(--text-muted);text-align:center;">No claims submitted yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Claims Received on Your Reported Items</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Your Item</th>
+                <th>Claimant</th>
+                <th>Verification Proof</th>
+                <th>Status</th>
+                <th>Submitted</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in claims_on_my_items %}
+                <tr>
+                  <td><a href="{{ url_for('item_detail', item_id=c.item.id) }}"><strong>{{ c.item.title }}</strong></a></td>
+                  <td>{{ c.claimant.full_name }}</td>
+                  <td>{{ c.proof_description }}</td>
+                  <td><span class="badge badge-{{ c.status }}">{{ c.status }}</span></td>
+                  <td>{{ c.created_at.strftime('%Y-%m-%d') }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="5" style="color:var(--text-muted);text-align:center;">No claims received on your items yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 6: Secure Messages -->
+      <div id="tab-messages" class="tab-panel">
+        {% if secure_messages %}
+          <div style="display:flex;flex-direction:column;gap:0.7rem;">
+            {% for msg in secure_messages %}
+              <div class="card" style="padding:1rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+                  <div>
+                    <span class="badge badge-info">{{ 'Sent' if msg.is_sent else 'Received' }}</span>
+                    <strong style="margin-left:0.4rem;">
+                      {{ ('To ' if msg.is_sent else 'From ') + msg.other_label }}
+                    </strong>
+                    &bull; <a href="{{ url_for('item_detail', item_id=msg.item.id) }}#secure-messaging">{{ msg.item.title }}</a>
+                  </div>
+                  <small style="color:var(--text-muted);">{{ msg.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                </div>
+                <p style="margin:0.45rem 0 0;color:var(--text);">{{ msg.body }}</p>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="card" style="padding:2rem;text-align:center;color:var(--text-muted);">
+            No private messages yet. Open any item page to start a secure conversation via ReFind Relay.
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Tab 7: Contact Permission Requests -->
+      <div id="tab-contact-requests" class="tab-panel">
+        <div class="grid-2">
+          <div>
+            <h3 style="margin-top:0;">Incoming Requests (Items You Found)</h3>
+            {% if incoming_contact_requests %}
+              <div style="display:flex;flex-direction:column;gap:0.75rem;">
+                {% for cr in incoming_contact_requests %}
+                  <div class="card" style="padding:1rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
+                      <strong>{{ cr.requester.full_name }}</strong>
+                      <span class="badge {{ 'badge-approved' if cr.status == 'Accepted' else ('badge-rejected' if cr.status == 'Rejected' else 'badge-pending') }}">{{ cr.status }}</span>
+                    </div>
+                    <div style="font-size:0.86rem;color:var(--text-muted);margin-bottom:0.5rem;">
+                      Item: <a href="{{ url_for('item_detail', item_id=cr.found_item_id) }}">{{ cr.found_item.title }}</a>
+                      {% if cr.message %}<br>{{ cr.message }}{% endif %}
+                    </div>
+                    {% if cr.status == 'Pending' %}
+                      <form method="post" action="{{ url_for('respond_contact_request', req_id=cr.id) }}" style="display:flex;gap:0.5rem;">
+                        <button type="submit" name="decision" value="Accepted" class="btn btn-emerald btn-sm">Accept</button>
+                        <button type="submit" name="decision" value="Rejected" class="btn btn-rose btn-sm">Reject</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="card" style="padding:1.5rem;color:var(--text-muted);">No incoming contact permission requests yet.</div>
+            {% endif %}
+          </div>
+
+          <div>
+            <h3 style="margin-top:0;">Your Sent Requests (Lost Items)</h3>
+            {% if outgoing_contact_requests %}
+              <div style="display:flex;flex-direction:column;gap:0.75rem;">
+                {% for row in outgoing_contact_requests %}
+                  {% set cr = row.request %}
+                  {% set fc = row.finder_contact %}
+                  <div class="card" style="padding:1rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
+                      <a href="{{ url_for('item_detail', item_id=cr.found_item_id) }}"><strong>{{ cr.found_item.title }}</strong></a>
+                      <span class="badge {{ 'badge-approved' if cr.status == 'Accepted' else ('badge-rejected' if cr.status == 'Rejected' else 'badge-pending') }}">{{ cr.status }}</span>
+                    </div>
+                    <div style="font-size:0.86rem;color:var(--text-muted);">
+                      Approximate Area: {{ cr.found_item.location_name }}
+                    </div>
+                    {% if cr.status == 'Accepted' and fc %}
+                      <div class="score-box" style="margin-top:0.6rem;font-size:0.85rem;display:grid;gap:0.25rem;">
+                        <div><strong>Finder Name:</strong> {{ fc.full_name }}</div>
+                        <div><strong>Finder Phone:</strong> <strong style="color:var(--emerald);">{{ fc.phone }}</strong></div>
+                        <div><strong>Finder Email:</strong> {{ fc.email }}</div>
+                        {% if fc.exact_location %}
+                          <div><strong>Exact Location:</strong> {{ fc.exact_location }}</div>
+                        {% endif %}
+                      </div>
+                    {% elif cr.status == 'Rejected' %}
+                      <small style="color:var(--rose);margin-top:0.4rem;">Request declined. Finder phone remains private.</small>
+                    {% else %}
+                      <small style="color:var(--text-muted);margin-top:0.4rem;">Pending finder approval.</small>
+                    {% endif %}
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="card" style="padding:1.5rem;color:var(--text-muted);">You haven't requested contact permission on any found items yet.</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 8: Privacy Settings -->
+      <div id="tab-privacy" class="tab-panel">
+        <div class="form-card" style="max-width:600px;">
+          <h2 style="margin-top:0;font-size:1.3rem;">Privacy &amp; Location Settings</h2>
+          <p style="color:var(--text-muted);margin-top:0;">
+            Control your default privacy protections when reporting lost or found items on ReFind.
+          </p>
+          <form method="post" action="{{ url_for('update_privacy_settings') }}">
+            <div class="form-group">
+              <label style="display:flex;align-items:center;gap:0.6rem;cursor:pointer;font-weight:600;">
+                <input type="checkbox" name="hide_phone_by_default" value="on" {% if current_user.hide_phone_by_default %}checked{% endif %} style="width:18px;height:18px;">
+                Keep my phone number private unless I accept a Contact Permission request
+              </label>
+            </div>
+            <div class="form-group">
+              <label style="display:flex;align-items:center;gap:0.6rem;cursor:pointer;font-weight:600;">
+                <input type="checkbox" name="hide_exact_location_by_default" value="on" {% if current_user.hide_exact_location_by_default %}checked{% endif %} style="width:18px;height:18px;">
+                Display only approximate location publicly (hide exact location &amp; exact GPS coordinates)
+              </label>
+            </div>
+            <button type="submit" class="btn btn-primary">Save Privacy Settings</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

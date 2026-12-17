@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ t.leaderboard_title }} – ReFind{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="badge badge-matched">Reward Points &amp; Community Heroes</span>
+        <h1 class="section-title" style="margin-top:0.45rem;">{{ t.leaderboard_title }}</h1>
+        <p class="section-sub">{{ t.leaderboard_sub }}</p>
+      </div>
+      <div style="display:flex;gap:0.5rem;">
+        <a href="{{ url_for('report_found') }}" class="btn btn-emerald btn-sm">{{ t.btn_report_found }}</a>
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:2rem;">
+      <div class="card" style="padding:1.25rem;">
+        <strong style="color:var(--primary);">+10 Points</strong>
+        <p style="margin:0.3rem 0 0;color:var(--text-muted);font-size:0.9rem;">Awarded whenever you report a lost item to alert nearby finders.</p>
+      </div>
+      <div class="card" style="padding:1.25rem;">
+        <strong style="color:var(--emerald);">+25 Points</strong>
+        <p style="margin:0.3rem 0 0;color:var(--text-muted);font-size:0.9rem;">Awarded for every found item you report to help an owner.</p>
+      </div>
+      <div class="card" style="padding:1.25rem;">
+        <strong style="color:var(--purple);">+50 Points</strong>
+        <p style="margin:0.3rem 0 0;color:var(--text-muted);font-size:0.9rem;">Verified Reunion bonus when an Admin approves a claim on your found report.</p>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Community Member</th>
+            <th>Found Reports</th>
+            <th>Lost Reports</th>
+            <th>Items Reunited</th>
+            <th>{{ t.points_label }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr {% if current_user and current_user.id == row.user.id %}style="background:var(--primary-soft);"{% endif %}>
+              <td>
+                <strong style="font-size:1.05rem;">
+                  {% if row.rank == 1 %}&#129351; #1{% elif row.rank == 2 %}&#129352; #2{% elif row.rank == 3 %}&#129353; #3{% else %}#{{ row.rank }}{% endif %}
+                </strong>
+              </td>
+              <td>
+                <strong>{{ row.user.full_name }}</strong>
+                {% if row.user.is_admin %}<span class="badge badge-info" style="margin-left:0.35rem;">Admin</span>{% endif %}
+                {% if row.user.reward_points >= 100 %}<span class="badge badge-approved" style="margin-left:0.35rem;">Top Hero</span>{% endif %}
+              </td>
+              <td>{{ row.found_count }}</td>
+              <td>{{ row.lost_count }}</td>
+              <td>{{ row.reunited_count }}</td>
+              <td><strong style="color:var(--purple);font-size:1.05rem;">{{ row.user.reward_points }} pts</strong></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" style="text-align:center;color:var(--text-muted);">No community members yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

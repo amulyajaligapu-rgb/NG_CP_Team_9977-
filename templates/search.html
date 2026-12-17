@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Search Lost & Found Items – ReFind{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h1 class="section-title">Search Lost & Found Items</h1>
+        <p class="section-sub">Filter by item name, category, location, and date range—or explore items on OpenStreetMap.</p>
+      </div>
+      <div style="display:flex;gap:0.5rem;">
+        <a href="{{ url_for('report_lost') }}" class="btn btn-rose btn-sm">+ Report Lost</a>
+        <a href="{{ url_for('report_found') }}" class="btn btn-emerald btn-sm">+ Report Found</a>
+      </div>
+    </div>
+
+    <div class="form-card" style="padding:1.35rem;margin-bottom:1.5rem;">
+      <form method="get" action="{{ url_for('search') }}">
+        <div class="grid-3">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="q">Item Name / Keywords</label>
+            <input class="form-control" type="text" id="q" name="q" value="{{ filters.get('q', '') }}" placeholder="e.g., backpack, wallet, phone...">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="type">Report Type</label>
+            <select class="form-control" id="type" name="type">
+              <option value="all" {% if filters.get('type', 'all') == 'all' %}selected{% endif %}>All Reports</option>
+              <option value="lost" {% if filters.get('type') == 'lost' %}selected{% endif %}>Lost Items Only</option>
+              <option value="found" {% if filters.get('type') == 'found' %}selected{% endif %}>Found Items Only</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="category">Category</label>
+            <select class="form-control" id="category" name="category">
+              <option value="All">All Categories</option>
+              {% for cat in categories %}
+                <option value="{{ cat }}" {% if filters.get('category') == cat %}selected{% endif %}>{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-4" style="margin-top:0.9rem;align-items:end;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="location">Location</label>
+            <input class="form-control" type="text" id="location" name="location" value="{{ filters.get('location', '') }}" placeholder="Library, Metro, Block...">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="date_from">From Date</label>
+            <input class="form-control" type="date" id="date_from" name="date_from" value="{{ filters.get('date_from', '') }}">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="date_to">To Date</label>
+            <input class="form-control" type="date" id="date_to" name="date_to" value="{{ filters.get('date_to', '') }}">
+          </div>
+          <div style="display:flex;gap:0.5rem;">
+            <button type="submit" class="btn btn-primary" style="flex:1;">Apply Filters</button>
+            <a href="{{ url_for('search') }}" class="btn btn-outline">Reset</a>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    {% if map_items %}
+      <div class="card" style="padding:1rem;margin-bottom:1.5rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem;">
+          <strong>OpenStreetMap Pin View ({{ map_items|length }} geo-tagged items)</strong>
+          <span style="font-size:0.84rem;color:var(--text-muted);">Click a marker to inspect item</span>
+        </div>
+        <div id="searchResultsMap" class="map-box" style="height:260px;"></div>
+      </div>
+    {% endif %}
+
+    <div style="margin-bottom:1rem;color:var(--text-muted);font-weight:600;">
+      Showing {{ items|length }} matching item(s)
+    </div>
+
+    {% if items %}
+      <div class="grid-4">
+        {% for item in items %}
+          <article class="card">
+            {% if item.image_filename %}
+              <img class="item-thumb" src="{{ url_for('static', filename='uploads/' + item.image_filename) }}" alt="{{ item.title }}">
+            {% else %}
+              <div class="item-thumb-placeholder">No Photo Uploaded</div>
+            {% endif %}
+            <div class="card-body">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.45rem;">
+                <span class="badge badge-{{ item.report_type }}">{{ item.report_type }}</span>
+                <span class="badge badge-{{ item.status_badge() }}">{{ item.status }}</span>
+              </div>
+              <h3 style="margin:0;font-size:1.02rem;">{{ item.title }}</h3>
+              <p style="margin:0.4rem 0 0;font-size:0.86rem;color:var(--text-muted);">{{ item.description[:85] }}{% if item.description|length > 85 %}...{% endif %}</p>
+              <div class="item-meta">
+                <span>&#128193; {{ item.category }}</span>
+                <span>&#128205; {{ item.location_name }}</span>
+                <span>&#128197; {{ item.event_date }}</span>
+              </div>
+              <a href="{{ url_for('item_detail', item_id=item.id) }}" class="btn btn-primary btn-sm" style="margin-top:auto;">View & AI Matches</a>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card" style="padding:2.5rem;text-align:center;">
+        <h3 style="margin:0 0 0.5rem;">No items matched your filters</h3>
+        <p style="color:var(--text-muted);margin:0 0 1rem;">Try broadening your keywords or date range, or submit a new report so ReFind AI watches for future matches.</p>
+        <div style="display:flex;gap:0.75rem;justify-content:center;">
+          <a href="{{ url_for('search') }}" class="btn btn-outline">Clear Filters</a>
+          <a href="{{ url_for('report_lost') }}" class="btn btn-rose">Report Lost Item</a>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.REFIND_MAP_ITEMS = {{ map_items | tojson }};
+</script>
+{% endblock %}
